@@ -231,16 +231,15 @@ export default function App() {
     return () => unsubscribe();
   }, [role, roomCode]);
 
-  // Handle ?room=XXXX&role=player|tv invite URLs on initial load
+  // Handle ?room=XXXX&role=player|tv invite URLs or returning session on initial load
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const paramRoom = normalizeRoomCode(params.get('room') ?? '');
     const paramRole = params.get('role');
-    if (!paramRoom) return;
 
     let cancelled = false;
     const initFromQuery = async () => {
-      if (paramRole === 'tv') {
+      if (paramRoom && paramRole === 'tv') {
         setLiveRoomBusy(true);
         try {
           const room = await fetchLiveRoom(paramRoom);
@@ -272,10 +271,11 @@ export default function App() {
 
       // Check if returning player in sessionStorage is still in the room
       try {
-        const savedRoom = window.sessionStorage.getItem('dnb_room_code');
+        const savedRoom = normalizeRoomCode(window.sessionStorage.getItem('dnb_room_code') ?? '');
         const savedPlayerId = window.sessionStorage.getItem('dnb_player_id');
-        if (savedRoom === paramRoom && savedPlayerId) {
-          const room = await fetchLiveRoom(paramRoom);
+        const targetRoom = paramRoom || savedRoom;
+        if (targetRoom && savedRoom === targetRoom && savedPlayerId) {
+          const room = await fetchLiveRoom(targetRoom);
           if (cancelled) return;
           if (room && room.players.some((p) => p.id === savedPlayerId)) {
             setRemoteRoom(room);
@@ -289,7 +289,7 @@ export default function App() {
         // Ignore storage read failures
       }
 
-      if (!cancelled) {
+      if (paramRoom && !cancelled) {
         setLiveRoomInitialTab('player');
         setLiveRoomInitialCode(paramRoom);
         setShowLiveRoomModal(true);
@@ -403,8 +403,11 @@ export default function App() {
     try {
       window.sessionStorage.removeItem('dnb_room_code');
       window.sessionStorage.removeItem('dnb_player_id');
+      if (window.location.search) {
+        window.history.replaceState(null, '', window.location.pathname);
+      }
     } catch {
-      // Ignore storage errors
+      // Ignore storage/history errors
     }
     setRole('local');
     setRoomCode(null);
@@ -1307,15 +1310,17 @@ export default function App() {
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={toggleMute}
-            aria-label={muted ? 'ශබ්දය සක්‍රීය කරන්න' : 'ශබ්දය නිහඬ කරන්න'}
-            className="retro-btn bg-[#FFF9EE] hover:bg-[#E6B33D]/30 text-[#3B261D] px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-          >
-            {muted ? <VolumeX className="w-4 h-4 text-[#C85A32]" /> : <Volume2 className="w-4 h-4 text-[#3E8E8C]" />}
-            <span className="font-display">{muted ? 'Unmute' : 'Mute'}</span>
-          </button>
+          {role !== 'player' && (
+            <button
+              type="button"
+              onClick={toggleMute}
+              aria-label={muted ? 'ශබ්දය සක්‍රීය කරන්න' : 'ශබ්දය නිහඬ කරන්න'}
+              className="retro-btn bg-[#FFF9EE] hover:bg-[#E6B33D]/30 text-[#3B261D] px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              {muted ? <VolumeX className="w-4 h-4 text-[#C85A32]" /> : <Volume2 className="w-4 h-4 text-[#3E8E8C]" />}
+              <span className="font-display">{muted ? 'Unmute' : 'Mute'}</span>
+            </button>
+          )}
 
           {role === 'player' && (
             <button
@@ -1352,7 +1357,79 @@ export default function App() {
             : 'max-w-6xl pb-10'
         }`}
       >
-        {screen === 'LOBBY' ? (
+        {role === 'player' ? (
+          /* DEDICATED JOINED PLAYER VIEW: Turn Banner + Wheel Only (No Scoreboard) */
+          <div className="mt-2 space-y-5 max-w-2xl mx-auto">
+            {(() => {
+              const me = players.find((p) => p.id === myPlayerId) ?? activePlayer;
+              const isMyTurn = screen === 'GAME' && myPlayerId !== null && activePlayer?.id === myPlayerId;
+              const bannerPlayer = screen === 'LOBBY' ? me : activePlayer;
+
+              return (
+                <section
+                  className={`retro-card rounded-3xl px-5 py-4 flex flex-wrap items-center justify-between gap-3 ${
+                    isMyTurn ? 'bg-[#E6B33D]/35' : ''
+                  }`}
+                >
+                  <div className="flex items-center gap-3.5">
+                    {bannerPlayer && (
+                      <CartoonAvatar avatarId={bannerPlayer.avatarId} size={56} className="shrink-0" />
+                    )}
+                    <div>
+                      <p className="font-bold text-[#C85A32] font-sinhala text-xs sm:text-sm">
+                        {screen === 'LOBBY'
+                          ? `කාමරය · ${roomCode ?? ''}`
+                          : isMyTurn
+                          ? 'ඔබේ වාරයයි!'
+                          : 'දැන් රෝදය කරකවන්නේ'}
+                      </p>
+                      <h1 className="font-extrabold text-[#3B261D] leading-tight text-2xl sm:text-3xl">
+                        {bannerPlayer?.name}
+                      </h1>
+                    </div>
+                  </div>
+
+                  {screen === 'LOBBY' ? (
+                    <p className="font-bold text-[#3B261D]/80 font-sinhala text-sm sm:text-base">
+                      පාලක විසින් තරගය අරඹන තෙක් රැඳී සිටින්න...
+                    </p>
+                  ) : landedSlice ? (
+                    <div
+                      className="rounded-2xl border-2 border-[#3B261D] font-sinhala font-extrabold flex items-center gap-2 px-4 py-2 text-base sm:text-lg"
+                      style={{
+                        backgroundColor: landedSlice.color,
+                        color: landedSlice.textColor,
+                      }}
+                    >
+                      <Sparkles className="w-5 h-5" />
+                      <span>{landedSlice.label}</span>
+                    </div>
+                  ) : (
+                    <p className="font-bold text-[#3B261D]/80 font-sinhala text-sm sm:text-base">
+                      {isSpinning
+                        ? 'රෝදය කැරකෙමින් පවතී...'
+                        : canSpinWheel
+                        ? 'රෝදය කරකවන්න SPIN ඔබන්න!'
+                        : `${activePlayer?.name ?? ''} රෝදය කරකවන තෙක් රැඳී සිටින්න...`}
+                    </p>
+                  )}
+                </section>
+              );
+            })()}
+
+            <section className="retro-card rounded-3xl p-5 sm:p-8 flex flex-col items-center justify-center">
+              <SpinningWheel
+                isSpinning={isSpinning}
+                disabled={screen !== 'GAME' || activeModal !== null}
+                canSpin={screen === 'GAME' && canSpinWheel}
+                tvMode={false}
+                remoteSpin={spinState}
+                onSpinStart={handleSpinStart}
+                onSpinEnd={handleSpinEnd}
+              />
+            </section>
+          </div>
+        ) : screen === 'LOBBY' ? (
           isTvMode ? (
             /* TV LOBBY: Title + Big Veranda Picture Take Center Stage, Compact Players + Side Drawer */
             <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
@@ -1669,8 +1746,6 @@ export default function App() {
             className={
               isTvMode
                 ? 'flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden'
-                : role === 'player'
-                ? 'mt-2 space-y-5 max-w-2xl mx-auto'
                 : 'mt-2 space-y-5'
             }
           >
@@ -1678,10 +1753,6 @@ export default function App() {
             <section
               className={`retro-card rounded-3xl flex flex-wrap items-center justify-between gap-3 shrink-0 ${
                 isTvMode ? 'px-5 py-2.5' : 'px-5 py-4'
-              } ${
-                role === 'player' && myPlayerId !== null && activePlayer?.id === myPlayerId
-                  ? 'bg-[#E6B33D]/35'
-                  : ''
               }`}
             >
               <div className="flex items-center gap-3.5">
@@ -1694,9 +1765,7 @@ export default function App() {
                 )}
                 <div>
                   <p className="font-bold text-[#C85A32] font-sinhala text-xs sm:text-sm">
-                    {role === 'player' && myPlayerId !== null && activePlayer?.id === myPlayerId
-                      ? 'ඔබේ වාරයයි!'
-                      : 'දැන් රෝදය කරකවන්නේ'}
+                    දැන් රෝදය කරකවන්නේ
                   </p>
                   <h1 className="font-extrabold text-[#3B261D] leading-tight text-2xl sm:text-3xl">
                     {activePlayer?.name}
@@ -1732,17 +1801,13 @@ export default function App() {
               )}
             </section>
 
-            {/* Game Stage: Wheel Only for Joined Player, Wheel + Scoreboard for Moderator/Local/TV */}
+            {/* 2-Column Game Stage: Wheel + Live Leaderboard */}
             <div
-              className={
-                role === 'player'
-                  ? 'w-full'
-                  : `grid grid-cols-1 ${
-                      isTvMode
-                        ? 'flex-1 min-h-0 lg:grid-cols-[1.1fr_0.9fr] gap-4 items-stretch overflow-hidden'
-                        : 'lg:grid-cols-[1.15fr_0.85fr] gap-6 items-start'
-                    }`
-              }
+              className={`grid grid-cols-1 ${
+                isTvMode
+                  ? 'flex-1 min-h-0 lg:grid-cols-[1.1fr_0.9fr] gap-4 items-stretch overflow-hidden'
+                  : 'lg:grid-cols-[1.15fr_0.85fr] gap-6 items-start'
+              }`}
             >
               {/* Wheel Stage */}
               <section
@@ -1761,8 +1826,7 @@ export default function App() {
                 />
               </section>
 
-              {/* Live Scoreboard / Leaderboard (Hidden for Joined Player Phones) */}
-              {role !== 'player' && (
+              {/* Live Scoreboard / Leaderboard */}
                 <aside
                   className={`retro-card rounded-3xl ${
                     isTvMode ? 'p-4 sm:p-5 h-full min-h-0 flex flex-col overflow-hidden' : 'p-5 sm:p-6'
@@ -1899,7 +1963,6 @@ export default function App() {
                     </div>
                   </div>
                 </aside>
-              )}
             </div>
           </div>
         )}
