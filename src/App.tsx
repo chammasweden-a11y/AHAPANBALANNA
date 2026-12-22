@@ -13,6 +13,7 @@ import {
   HelpCircle,
   Users,
   Radio,
+  LogOut,
 } from 'lucide-react';
 import {
   AVATAR_OPTIONS,
@@ -1251,28 +1252,30 @@ export default function App() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              sound.playClick();
-              setLiveRoomError('');
-              setLiveRoomInitialTab(role === 'player' ? 'player' : role === 'tv' ? 'tv' : 'host');
-              setShowLiveRoomModal(true);
-            }}
-            aria-label="සජීවී කාමරය"
-            className={`retro-btn px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-              role !== 'local' && roomCode
-                ? 'bg-[#6B8E4E] hover:bg-[#5e7f43] text-[#FFF9EE]'
-                : 'bg-[#FFF9EE] hover:bg-[#3E8E8C]/20 text-[#3B261D]'
-            }`}
-          >
-            <Radio className={`w-4 h-4 ${role !== 'local' && roomCode ? 'text-[#FFF9EE]' : 'text-[#C85A32]'}`} />
-            {role !== 'local' && roomCode ? (
-              <span className="font-display tracking-wider">LIVE · {roomCode}</span>
-            ) : (
-              <span className="font-sinhala">සජීවී කාමරය</span>
-            )}
-          </button>
+          {role !== 'player' && (
+            <button
+              type="button"
+              onClick={() => {
+                sound.playClick();
+                setLiveRoomError('');
+                setLiveRoomInitialTab(role === 'tv' ? 'tv' : 'host');
+                setShowLiveRoomModal(true);
+              }}
+              aria-label="සජීවී කාමරය"
+              className={`retro-btn px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                role !== 'local' && roomCode
+                  ? 'bg-[#6B8E4E] hover:bg-[#5e7f43] text-[#FFF9EE]'
+                  : 'bg-[#FFF9EE] hover:bg-[#3E8E8C]/20 text-[#3B261D]'
+              }`}
+            >
+              <Radio className={`w-4 h-4 ${role !== 'local' && roomCode ? 'text-[#FFF9EE]' : 'text-[#C85A32]'}`} />
+              {role !== 'local' && roomCode ? (
+                <span className="font-display tracking-wider">LIVE · {roomCode}</span>
+              ) : (
+                <span className="font-sinhala">සජීවී කාමරය</span>
+              )}
+            </button>
+          )}
 
           <button
             type="button"
@@ -1287,20 +1290,22 @@ export default function App() {
             <span className="font-sinhala">ක්‍රීඩා නීති</span>
           </button>
 
-          <button
-            type="button"
-            onClick={toggleTvMode}
-            aria-pressed={isTvMode}
-            aria-label={isTvMode ? 'සාමාන්‍ය පෙනුමට මාරු වන්න' : 'ටීවී පෙනුමට මාරු වන්න'}
-            className={`retro-btn px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-              isTvMode
-                ? 'bg-[#3E8E8C] hover:bg-[#347b79] text-[#FFF9EE]'
-                : 'bg-[#FFF9EE] hover:bg-[#3E8E8C]/20 text-[#3B261D]'
-            }`}
-          >
-            {isTvMode ? <Monitor className="w-4 h-4" /> : <Tv className="w-4 h-4 text-[#3E8E8C]" />}
-            <span className="font-display">{isTvMode ? 'Exit TV' : 'TV View'}</span>
-          </button>
+          {role !== 'player' && (
+            <button
+              type="button"
+              onClick={toggleTvMode}
+              aria-pressed={isTvMode}
+              aria-label={isTvMode ? 'සාමාන්‍ය පෙනුමට මාරු වන්න' : 'ටීවී පෙනුමට මාරු වන්න'}
+              className={`retro-btn px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                isTvMode
+                  ? 'bg-[#3E8E8C] hover:bg-[#347b79] text-[#FFF9EE]'
+                  : 'bg-[#FFF9EE] hover:bg-[#3E8E8C]/20 text-[#3B261D]'
+              }`}
+            >
+              {isTvMode ? <Monitor className="w-4 h-4" /> : <Tv className="w-4 h-4 text-[#3E8E8C]" />}
+              <span className="font-display">{isTvMode ? 'Exit TV' : 'TV View'}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -1311,6 +1316,20 @@ export default function App() {
             {muted ? <VolumeX className="w-4 h-4 text-[#C85A32]" /> : <Volume2 className="w-4 h-4 text-[#3E8E8C]" />}
             <span className="font-display">{muted ? 'Unmute' : 'Mute'}</span>
           </button>
+
+          {role === 'player' && (
+            <button
+              type="button"
+              onClick={() => {
+                sound.playClick();
+                handleLeaveRoom();
+              }}
+              className="retro-btn bg-[#C85A32] hover:bg-[#b54e29] text-[#FFF9EE] px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+              <span className="font-display">Exit Game</span>
+            </button>
+          )}
 
           {screen === 'GAME' && isModerator && (
             <button
@@ -1646,11 +1665,23 @@ export default function App() {
           )
         ) : (
           /* MAIN GAME SCREEN */
-          <div className={isTvMode ? 'flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden' : 'mt-2 space-y-5'}>
+          <div
+            className={
+              isTvMode
+                ? 'flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden'
+                : role === 'player'
+                ? 'mt-2 space-y-5 max-w-2xl mx-auto'
+                : 'mt-2 space-y-5'
+            }
+          >
             {/* Active Turn Banner */}
             <section
               className={`retro-card rounded-3xl flex flex-wrap items-center justify-between gap-3 shrink-0 ${
                 isTvMode ? 'px-5 py-2.5' : 'px-5 py-4'
+              } ${
+                role === 'player' && myPlayerId !== null && activePlayer?.id === myPlayerId
+                  ? 'bg-[#E6B33D]/35'
+                  : ''
               }`}
             >
               <div className="flex items-center gap-3.5">
@@ -1663,7 +1694,9 @@ export default function App() {
                 )}
                 <div>
                   <p className="font-bold text-[#C85A32] font-sinhala text-xs sm:text-sm">
-                    දැන් රෝදය කරකවන්නේ
+                    {role === 'player' && myPlayerId !== null && activePlayer?.id === myPlayerId
+                      ? 'ඔබේ වාරයයි!'
+                      : 'දැන් රෝදය කරකවන්නේ'}
                   </p>
                   <h1 className="font-extrabold text-[#3B261D] leading-tight text-2xl sm:text-3xl">
                     {activePlayer?.name}
@@ -1699,13 +1732,17 @@ export default function App() {
               )}
             </section>
 
-            {/* 2-Column Game Stage: Wheel + Live Leaderboard */}
+            {/* Game Stage: Wheel Only for Joined Player, Wheel + Scoreboard for Moderator/Local/TV */}
             <div
-              className={`grid grid-cols-1 ${
-                isTvMode
-                  ? 'flex-1 min-h-0 lg:grid-cols-[1.1fr_0.9fr] gap-4 items-stretch overflow-hidden'
-                  : 'lg:grid-cols-[1.15fr_0.85fr] gap-6 items-start'
-              }`}
+              className={
+                role === 'player'
+                  ? 'w-full'
+                  : `grid grid-cols-1 ${
+                      isTvMode
+                        ? 'flex-1 min-h-0 lg:grid-cols-[1.1fr_0.9fr] gap-4 items-stretch overflow-hidden'
+                        : 'lg:grid-cols-[1.15fr_0.85fr] gap-6 items-start'
+                    }`
+              }
             >
               {/* Wheel Stage */}
               <section
@@ -1724,143 +1761,145 @@ export default function App() {
                 />
               </section>
 
-              {/* Live Scoreboard / Leaderboard */}
-              <aside
-                className={`retro-card rounded-3xl ${
-                  isTvMode ? 'p-4 sm:p-5 h-full min-h-0 flex flex-col overflow-hidden' : 'p-5 sm:p-6'
-                }`}
-              >
-                <div className={`flex items-center justify-between gap-2 border-b-2 border-[#3B261D]/15 shrink-0 ${isTvMode ? 'pb-2.5' : 'pb-3.5'}`}>
-                  <div className="flex items-center gap-2.5">
-                    <Trophy className={`${isTvMode ? 'w-7 h-7' : 'w-6 h-6'} text-[#C85A32]`} />
-                    <h2
-                      className={`font-extrabold text-[#3B261D] font-sinhala ${
-                        isTvMode ? 'text-xl sm:text-2xl' : 'text-xl'
+              {/* Live Scoreboard / Leaderboard (Hidden for Joined Player Phones) */}
+              {role !== 'player' && (
+                <aside
+                  className={`retro-card rounded-3xl ${
+                    isTvMode ? 'p-4 sm:p-5 h-full min-h-0 flex flex-col overflow-hidden' : 'p-5 sm:p-6'
+                  }`}
+                >
+                  <div className={`flex items-center justify-between gap-2 border-b-2 border-[#3B261D]/15 shrink-0 ${isTvMode ? 'pb-2.5' : 'pb-3.5'}`}>
+                    <div className="flex items-center gap-2.5">
+                      <Trophy className={`${isTvMode ? 'w-7 h-7' : 'w-6 h-6'} text-[#C85A32]`} />
+                      <h2
+                        className={`font-extrabold text-[#3B261D] font-sinhala ${
+                          isTvMode ? 'text-xl sm:text-2xl' : 'text-xl'
+                        }`}
+                      >
+                        ලකුණු පුවරුව
+                      </h2>
+                    </div>
+                    <span
+                      className={`font-bold text-[#3B261D]/70 font-sinhala ${
+                        isTvMode ? 'text-xs sm:text-sm' : 'text-xs'
                       }`}
                     >
-                      ලකුණු පුවරුව
-                    </h2>
+                      සජීවී ශ්‍රේණිගත කිරීම
+                    </span>
                   </div>
-                  <span
-                    className={`font-bold text-[#3B261D]/70 font-sinhala ${
-                      isTvMode ? 'text-xs sm:text-sm' : 'text-xs'
-                    }`}
+
+                  <div
+                    className={
+                      isTvMode
+                        ? players.length > 4
+                          ? 'mt-3 flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 gap-2.5 content-center overflow-hidden'
+                          : 'mt-3 flex-1 min-h-0 flex flex-col justify-center gap-2.5 overflow-hidden'
+                        : 'mt-4 space-y-2.5'
+                    }
                   >
-                    සජීවී ශ්‍රේණිගත කිරීම
-                  </span>
-                </div>
+                    {sortedLeaderboard.map((player, rankIdx) => {
+                      const isTurn = activePlayer && player.id === activePlayer.id;
+                      const isNegative = player.score < 0;
+                      const compactTvGrid = isTvMode && players.length > 4;
 
-                <div
-                  className={
-                    isTvMode
-                      ? players.length > 4
-                        ? 'mt-3 flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 gap-2.5 content-center overflow-hidden'
-                        : 'mt-3 flex-1 min-h-0 flex flex-col justify-center gap-2.5 overflow-hidden'
-                      : 'mt-4 space-y-2.5'
-                  }
-                >
-                  {sortedLeaderboard.map((player, rankIdx) => {
-                    const isTurn = activePlayer && player.id === activePlayer.id;
-                    const isNegative = player.score < 0;
-                    const compactTvGrid = isTvMode && players.length > 4;
-
-                    return (
-                      <div
-                        key={player.id}
-                        className={`rounded-2xl border-2 border-[#3B261D] flex items-center justify-between gap-2.5 transition-colors ${
-                          compactTvGrid
-                            ? 'px-3 py-2'
-                            : isTvMode
-                            ? 'px-4 py-2.5'
-                            : 'px-3.5 py-2.5'
-                        } ${isTurn ? 'bg-[#E6B33D]/35' : 'bg-[#FBF3E4]'}`}
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span
-                            className={`shrink-0 rounded-xl bg-[#3B261D] text-[#FFF9EE] font-display font-bold flex items-center justify-center tabular-nums ${
-                              compactTvGrid
-                                ? 'w-7 h-7 text-sm'
-                                : isTvMode
-                                ? 'w-8 h-8 text-base'
-                                : 'w-7 h-7 text-sm'
-                            }`}
-                          >
-                            {rankIdx + 1}
-                          </span>
-                          <CartoonAvatar
-                            avatarId={player.avatarId}
-                            size={compactTvGrid ? 38 : isTvMode ? 48 : 44}
-                            className="shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <p
-                              className={`font-bold text-[#3B261D] truncate ${
-                                compactTvGrid
-                                  ? 'text-base sm:text-lg'
-                                  : isTvMode
-                                  ? 'text-lg sm:text-2xl'
-                                  : 'text-base'
-                              }`}
-                            >
-                              {player.name}
-                            </p>
-                            {isTurn && (
-                              <p className="font-bold text-[#C85A32] font-sinhala text-xs">
-                                දැන් වාරය
-                              </p>
-                            )}
-                          </div>
-                        </div>
-
-                        <div
-                          className={`font-display font-bold tabular-nums rounded-xl border-2 border-[#3B261D] ${
-                            compactTvGrid
-                              ? 'text-xl sm:text-2xl px-2.5 py-0.5'
-                              : isTvMode
-                              ? 'text-2xl sm:text-3xl px-3.5 py-1'
-                              : 'text-xl sm:text-2xl px-3 py-1'
-                          } ${
-                            isNegative
-                              ? 'bg-[#C85A32] text-[#FFF9EE]'
-                              : player.score > 0
-                              ? 'bg-[#6B8E4E] text-[#FFF9EE]'
-                              : 'bg-[#FFF9EE] text-[#3B261D]'
-                          }`}
-                        >
-                          {player.score}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Turn Order Reminder */}
-                <div className={`border-t-2 border-[#3B261D]/15 shrink-0 ${isTvMode ? 'mt-2.5 pt-2.5' : 'mt-5 pt-4'}`}>
-                  <p className="font-bold text-[#3B261D]/70 font-sinhala mb-1.5 text-xs">
-                    ඊළඟ වාර පිළිවෙළ
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {players.map((p, idx) => {
-                      const active = idx === safeTurnIndex;
                       return (
                         <div
-                          key={p.id}
-                          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl border-2 border-[#3B261D] font-bold ${
-                            isTvMode ? 'text-sm' : 'text-xs'
-                          } ${
-                            active
-                              ? 'bg-[#C85A32] text-[#FFF9EE]'
-                              : 'bg-[#FFF9EE] text-[#3B261D]'
-                          }`}
+                          key={player.id}
+                          className={`rounded-2xl border-2 border-[#3B261D] flex items-center justify-between gap-2.5 transition-colors ${
+                            compactTvGrid
+                              ? 'px-3 py-2'
+                              : isTvMode
+                              ? 'px-4 py-2.5'
+                              : 'px-3.5 py-2.5'
+                          } ${isTurn ? 'bg-[#E6B33D]/35' : 'bg-[#FBF3E4]'}`}
                         >
-                          <span className="tabular-nums">{idx + 1}.</span>
-                          <span className="truncate max-w-[110px]">{p.name}</span>
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className={`shrink-0 rounded-xl bg-[#3B261D] text-[#FFF9EE] font-display font-bold flex items-center justify-center tabular-nums ${
+                                compactTvGrid
+                                  ? 'w-7 h-7 text-sm'
+                                  : isTvMode
+                                  ? 'w-8 h-8 text-base'
+                                  : 'w-7 h-7 text-sm'
+                              }`}
+                            >
+                              {rankIdx + 1}
+                            </span>
+                            <CartoonAvatar
+                              avatarId={player.avatarId}
+                              size={compactTvGrid ? 38 : isTvMode ? 48 : 44}
+                              className="shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <p
+                                className={`font-bold text-[#3B261D] truncate ${
+                                  compactTvGrid
+                                    ? 'text-base sm:text-lg'
+                                    : isTvMode
+                                    ? 'text-lg sm:text-2xl'
+                                    : 'text-base'
+                                }`}
+                              >
+                                {player.name}
+                              </p>
+                              {isTurn && (
+                                <p className="font-bold text-[#C85A32] font-sinhala text-xs">
+                                  දැන් වාරය
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          <div
+                            className={`font-display font-bold tabular-nums rounded-xl border-2 border-[#3B261D] ${
+                              compactTvGrid
+                                ? 'text-xl sm:text-2xl px-2.5 py-0.5'
+                                : isTvMode
+                                ? 'text-2xl sm:text-3xl px-3.5 py-1'
+                                : 'text-xl sm:text-2xl px-3 py-1'
+                            } ${
+                              isNegative
+                                ? 'bg-[#C85A32] text-[#FFF9EE]'
+                                : player.score > 0
+                                ? 'bg-[#6B8E4E] text-[#FFF9EE]'
+                                : 'bg-[#FFF9EE] text-[#3B261D]'
+                            }`}
+                          >
+                            {player.score}
+                          </div>
                         </div>
                       );
                     })}
                   </div>
-                </div>
-              </aside>
+
+                  {/* Turn Order Reminder */}
+                  <div className={`border-t-2 border-[#3B261D]/15 shrink-0 ${isTvMode ? 'mt-2.5 pt-2.5' : 'mt-5 pt-4'}`}>
+                    <p className="font-bold text-[#3B261D]/70 font-sinhala mb-1.5 text-xs">
+                      ඊළඟ වාර පිළිවෙළ
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {players.map((p, idx) => {
+                        const active = idx === safeTurnIndex;
+                        return (
+                          <div
+                            key={p.id}
+                            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl border-2 border-[#3B261D] font-bold ${
+                              isTvMode ? 'text-sm' : 'text-xs'
+                            } ${
+                              active
+                                ? 'bg-[#C85A32] text-[#FFF9EE]'
+                                : 'bg-[#FFF9EE] text-[#3B261D]'
+                            }`}
+                          >
+                            <span className="tabular-nums">{idx + 1}.</span>
+                            <span className="truncate max-w-[110px]">{p.name}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </aside>
+              )}
             </div>
           </div>
         )}
@@ -1892,7 +1931,7 @@ export default function App() {
         isOpen={showQuickInfo}
         tvMode={isTvMode}
         onClose={() => setShowQuickInfo(false)}
-        onDemoDuel={handleStartDemoDuel}
+        onDemoDuel={role === 'player' ? undefined : handleStartDemoDuel}
       />
 
       {/* SIDE PLAYER SETUP DRAWER */}
