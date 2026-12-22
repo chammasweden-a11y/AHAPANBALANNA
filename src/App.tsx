@@ -1365,10 +1365,10 @@ export default function App() {
                       </span>
                     </h1>
 
-                    <p className="mt-3 text-base sm:text-lg font-semibold text-[#3B261D]/85 font-sinhala leading-snug">
-                      සිංහල ප්‍රශ්න · <strong className="text-[#C85A32]">වරෙන් වලියට</strong> ·{' '}
-                      <strong className="text-[#8C4256]">වැඩි අඩු</strong> ·{' '}
-                      <strong className="text-[#2E6F6D]">අහපන් බලන්න</strong>
+                    <p className="mt-3 text-base sm:text-lg font-semibold text-[#3B261D]/85 font-sinhala leading-relaxed">
+                      සිංහල සාමාන්‍ය දැනීම ප්‍රශ්න, <strong className="text-[#C85A32]">වරෙන් වලියට</strong> ලංසු සටන්,{' '}
+                      <strong className="text-[#8C4256]">වැඩි අඩු</strong> දාදු කැට අභියෝග සහ{' '}
+                      <strong className="text-[#2E6F6D]">අහපන් බලන්න</strong> සමඟ සුපිරි සිංහල සාද ක්‍රීඩාව!
                     </p>
                   </div>
 
