@@ -1,0 +1,2002 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Volume2,
+  VolumeX,
+  Plus,
+  Trash2,
+  RotateCcw,
+  Trophy,
+  Play,
+  Sparkles,
+  Tv,
+  Monitor,
+  HelpCircle,
+  Users,
+  Radio,
+} from 'lucide-react';
+import {
+  AVATAR_OPTIONS,
+  CartoonAvatar,
+  VerandaBackdrop,
+  type AvatarId,
+} from './components/CartoonAvatars';
+import { ConfettiOverlay } from './components/ConfettiOverlay';
+import { SpinningWheel } from './components/SpinningWheel';
+import { TriviaModal } from './components/TriviaModal';
+import { DuelModal } from './components/DuelModal';
+import { DiceDuelModal } from './components/DiceDuelModal';
+import { AhapanBalannaModal } from './components/AhapanBalannaModal';
+import { QuickInfoModal } from './components/QuickInfoModal';
+import { PlayerDrawerModal } from './components/PlayerDrawerModal';
+import { LiveRoomModal } from './components/LiveRoomModal';
+import {
+  DUEL_PROMPTS,
+  TRIVIA_BANK,
+  WHEEL_SLICES,
+  type DuelPrompt,
+  type Player,
+  type TriviaCategory,
+  type TriviaQuestion,
+  type WheelSlice,
+} from './data/gameData';
+import {
+  createLiveRoom,
+  fetchLiveRoom,
+  getOrCreateClientId,
+  joinRoomAsPlayer,
+  normalizeRoomCode,
+  subscribeToRoom,
+  updateRoomTransaction,
+  type ClientRole,
+  type SyncedDuelState,
+  type SyncedRoomState,
+} from './lib/roomSync';
+import { sound } from './utils/sound';
+
+const DEFAULT_NAMES = [
+  'ක්‍රීඩක 1',
+  'ක්‍රීඩක 2',
+  'ක්‍රීඩක 3',
+  'ක්‍රීඩක 4',
+  'ක්‍රීඩක 5',
+  'ක්‍රීඩක 6',
+  'ක්‍රීඩක 7',
+  'ක්‍රීඩක 8',
+];
+
+function createInitialPlayers(): Player[] {
+  return [
+    { id: 'p-1', name: 'ක්‍රීඩක 1', avatarId: '01-sunil', score: 0 },
+    { id: 'p-2', name: 'ක්‍රීඩක 2', avatarId: '02-ruwani', score: 0 },
+  ];
+}
+
+function createInitialRoomState(hostId: string): SyncedRoomState {
+  const now = Date.now();
+  return {
+    roomCode: '',
+    hostId,
+    screen: 'LOBBY',
+    players: createInitialPlayers(),
+    currentTurnIndex: 0,
+    isSpinning: false,
+    spinState: null,
+    landedSliceId: null,
+    activeModal: null,
+    usedQuestionIds: [],
+    usedPromptIds: [],
+    confettiCount: 0,
+    allowPlayerDeviceActions: true,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+function pickQuestionForCategory(
+  category: TriviaCategory,
+  usedQuestionIds: string[]
+): { question: TriviaQuestion; nextUsedQuestionIds: string[] } {
+  const categoryQuestions = TRIVIA_BANK.filter((q) => q.category === category);
+  let available = categoryQuestions.filter((q) => !usedQuestionIds.includes(q.id));
+  let baseUsed = usedQuestionIds;
+  if (available.length === 0) {
+    const categoryIds = new Set(categoryQuestions.map((q) => q.id));
+    baseUsed = usedQuestionIds.filter((id) => !categoryIds.has(id));
+    available = categoryQuestions;
+  }
+  const chosen = available[Math.floor(Math.random() * available.length)] ?? TRIVIA_BANK[0];
+  return {
+    question: chosen,
+    nextUsedQuestionIds: [...baseUsed, chosen.id],
+  };
+}
+
+function pickDuelPromptFromList(
+  usedPromptIds: string[]
+): { prompt: DuelPrompt; nextUsedPromptIds: string[] } {
+  let available = DUEL_PROMPTS.filter((p) => !usedPromptIds.includes(p.id));
+  let baseUsed = usedPromptIds;
+  if (available.length === 0) {
+    baseUsed = [];
+    available = DUEL_PROMPTS;
+  }
+  const chosen = available[Math.floor(Math.random() * available.length)] ?? DUEL_PROMPTS[0];
+  return {
+    prompt: chosen,
+    nextUsedPromptIds: [...baseUsed, chosen.id],
+  };
+}
+
+function awardPlayerPoints(players: Player[], playerId: string, delta: number): Player[] {
+  return players.map((p) => (p.id === playerId ? { ...p, score: p.score + delta } : p));
+}
+
+export default function App() {
+  const clientId = useMemo(() => getOrCreateClientId(), []);
+
+  const [localRoom, setLocalRoom] = useState<SyncedRoomState>(() => createInitialRoomState(clientId));
+  const [remoteRoom, setRemoteRoom] = useState<SyncedRoomState | null>(null);
+  const [role, setRole] = useState<ClientRole>('local');
+  const [roomCode, setRoomCode] = useState<string | null>(null);
+  const [myPlayerId, setMyPlayerId] = useState<string | null>(null);
+
+  const [demoDuelState, setDemoDuelState] = useState<SyncedDuelState | null>(null);
+
+  const [muted, setMuted] = useState<boolean>(false);
+  const [lobbyError, setLobbyError] = useState<string>('');
+  const [isTvMode, setIsTvMode] = useState<boolean>(false);
+  const [showQuickInfo, setShowQuickInfo] = useState<boolean>(false);
+  const [showPlayerDrawer, setShowPlayerDrawer] = useState<boolean>(false);
+
+  const [showLiveRoomModal, setShowLiveRoomModal] = useState<boolean>(false);
+  const [liveRoomInitialTab, setLiveRoomInitialTab] = useState<'host' | 'player' | 'tv'>('host');
+  const [liveRoomInitialCode, setLiveRoomInitialCode] = useState<string>('');
+  const [liveRoomBusy, setLiveRoomBusy] = useState<boolean>(false);
+  const [liveRoomError, setLiveRoomError] = useState<string>('');
+
+  const [confettiTrigger, setConfettiTrigger] = useState<number>(0);
+
+  const roomState = role === 'local' ? localRoom : remoteRoom ?? localRoom;
+  const {
+    screen,
+    players,
+    currentTurnIndex,
+    isSpinning,
+    spinState,
+    landedSliceId,
+    activeModal,
+    allowPlayerDeviceActions,
+  } = roomState;
+
+  const isModerator = role === 'local' || role === 'moderator';
+  const canPlayerInteract = role === 'player' && allowPlayerDeviceActions;
+
+  const safeTurnIndex = players.length > 0 ? currentTurnIndex % players.length : 0;
+  const activePlayer = players[safeTurnIndex] ?? players[0];
+  const landedSlice = useMemo(
+    () => WHEEL_SLICES.find((s) => s.id === landedSliceId) ?? null,
+    [landedSliceId]
+  );
+
+  const sortedLeaderboard = useMemo(() => {
+    return [...players].sort((a, b) => b.score - a.score);
+  }, [players]);
+
+  const canSpinWheel =
+    isModerator || (canPlayerInteract && myPlayerId !== null && activePlayer && myPlayerId === activePlayer.id);
+
+  // Sync confetti across connected clients without firing historical confetti on join
+  const lastConfettiCountRef = useRef<number>(roomState.confettiCount);
+  const confettiInitializedRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    confettiInitializedRef.current = false;
+  }, [role, roomCode]);
+
+  useEffect(() => {
+    if (!confettiInitializedRef.current) {
+      lastConfettiCountRef.current = roomState.confettiCount;
+      confettiInitializedRef.current = true;
+      return;
+    }
+    if (roomState.confettiCount > lastConfettiCountRef.current) {
+      setConfettiTrigger((c) => c + 1);
+    }
+    lastConfettiCountRef.current = roomState.confettiCount;
+  }, [roomState.confettiCount]);
+
+  // Subscribe to Firebase RTDB room whenever connected
+  useEffect(() => {
+    if (role === 'local' || !roomCode) return;
+
+    const unsubscribe = subscribeToRoom(
+      roomCode,
+      (next) => {
+        if (!next) {
+          setLiveRoomError('සජීවී කාමරය වසා ඇත හෝ හමු නොවීය.');
+          setRole('local');
+          setRoomCode(null);
+          setRemoteRoom(null);
+          setMyPlayerId(null);
+          return;
+        }
+        setRemoteRoom(next);
+      },
+      () => {
+        setLiveRoomError('Firebase සම්බන්ධතාවයේ දෝෂයක් ඇතිවිය.');
+      }
+    );
+
+    return () => unsubscribe();
+  }, [role, roomCode]);
+
+  // Handle ?room=XXXX&role=player|tv invite URLs on initial load
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const paramRoom = normalizeRoomCode(params.get('room') ?? '');
+    const paramRole = params.get('role');
+    if (!paramRoom) return;
+
+    let cancelled = false;
+    const initFromQuery = async () => {
+      if (paramRole === 'tv') {
+        setLiveRoomBusy(true);
+        try {
+          const room = await fetchLiveRoom(paramRoom);
+          if (cancelled) return;
+          if (!room) {
+            setLiveRoomInitialTab('tv');
+            setLiveRoomInitialCode(paramRoom);
+            setLiveRoomError('මෙම කාමර අංකය (Room Code) හමු නොවීය.');
+            setShowLiveRoomModal(true);
+            return;
+          }
+          setRemoteRoom(room);
+          setRoomCode(room.roomCode);
+          setRole('tv');
+          setMyPlayerId(null);
+          setIsTvMode(true);
+        } catch {
+          if (!cancelled) {
+            setLiveRoomInitialTab('tv');
+            setLiveRoomInitialCode(paramRoom);
+            setLiveRoomError('TV තිරය සම්බන්ධ කිරීමේ දෝෂයකි.');
+            setShowLiveRoomModal(true);
+          }
+        } finally {
+          if (!cancelled) setLiveRoomBusy(false);
+        }
+        return;
+      }
+
+      // Check if returning player in sessionStorage is still in the room
+      try {
+        const savedRoom = window.sessionStorage.getItem('dnb_room_code');
+        const savedPlayerId = window.sessionStorage.getItem('dnb_player_id');
+        if (savedRoom === paramRoom && savedPlayerId) {
+          const room = await fetchLiveRoom(paramRoom);
+          if (cancelled) return;
+          if (room && room.players.some((p) => p.id === savedPlayerId)) {
+            setRemoteRoom(room);
+            setRoomCode(room.roomCode);
+            setRole('player');
+            setMyPlayerId(savedPlayerId);
+            return;
+          }
+        }
+      } catch {
+        // Ignore storage read failures
+      }
+
+      if (!cancelled) {
+        setLiveRoomInitialTab('player');
+        setLiveRoomInitialCode(paramRoom);
+        setShowLiveRoomModal(true);
+      }
+    };
+
+    void initFromQuery();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Unified mutation dispatcher for local state & Firebase RTDB transactions
+  const mutateRoom = (updater: (current: SyncedRoomState) => SyncedRoomState | null) => {
+    if (role === 'local') {
+      setLocalRoom((prev) => updater(prev) ?? prev);
+    } else if (roomCode) {
+      void updateRoomTransaction(roomCode, updater);
+    }
+  };
+
+  // Room Hosting / Joining / Leaving
+  const handleHostRoom = async () => {
+    setLiveRoomBusy(true);
+    setLiveRoomError('');
+    try {
+      const base = localRoom;
+      const created = await createLiveRoom({
+        hostId: clientId,
+        screen: base.screen,
+        players: base.players,
+        currentTurnIndex: base.currentTurnIndex,
+        isSpinning: false,
+        spinState: null,
+        landedSliceId: null,
+        activeModal: null,
+        usedQuestionIds: base.usedQuestionIds,
+        usedPromptIds: base.usedPromptIds,
+        confettiCount: 0,
+        allowPlayerDeviceActions: base.allowPlayerDeviceActions,
+      });
+      sound.playFanfare();
+      setRemoteRoom(created);
+      setRoomCode(created.roomCode);
+      setRole('moderator');
+      setMyPlayerId(null);
+    } catch {
+      setLiveRoomError('සජීවී කාමරය සෑදීමට නොහැකි විය. Firebase Database නීති පරීක්ෂා කරන්න.');
+    } finally {
+      setLiveRoomBusy(false);
+    }
+  };
+
+  const handleJoinAsPlayer = async (code: string, name: string, avatarId: AvatarId) => {
+    setLiveRoomBusy(true);
+    setLiveRoomError('');
+    try {
+      const playerId = `p-${clientId}`;
+      const { room, player } = await joinRoomAsPlayer(code, playerId, name, avatarId);
+      try {
+        window.sessionStorage.setItem('dnb_room_code', room.roomCode);
+        window.sessionStorage.setItem('dnb_player_id', player.id);
+      } catch {
+        // Ignore storage errors
+      }
+      sound.playFanfare();
+      setRemoteRoom(room);
+      setRoomCode(room.roomCode);
+      setRole('player');
+      setMyPlayerId(player.id);
+      setShowLiveRoomModal(false);
+    } catch (err) {
+      setLiveRoomError(err instanceof Error ? err.message : 'කාමරයට සම්බන්ධ වීමට නොහැකි විය.');
+    } finally {
+      setLiveRoomBusy(false);
+    }
+  };
+
+  const handleJoinAsTv = async (code: string) => {
+    setLiveRoomBusy(true);
+    setLiveRoomError('');
+    try {
+      const room = await fetchLiveRoom(code);
+      if (!room) {
+        setLiveRoomError('මෙම කාමර අංකය (Room Code) හමු නොවීය.');
+        return;
+      }
+      sound.playStealChime();
+      setRemoteRoom(room);
+      setRoomCode(room.roomCode);
+      setRole('tv');
+      setMyPlayerId(null);
+      setIsTvMode(true);
+      setShowLiveRoomModal(false);
+    } catch {
+      setLiveRoomError('TV තිරය සම්බන්ධ කිරීමේ දෝෂයකි.');
+    } finally {
+      setLiveRoomBusy(false);
+    }
+  };
+
+  const handleToggleAllowPlayerActions = () => {
+    if (!isModerator) return;
+    mutateRoom((current) => ({
+      ...current,
+      allowPlayerDeviceActions: !current.allowPlayerDeviceActions,
+    }));
+  };
+
+  const handleLeaveRoom = () => {
+    try {
+      window.sessionStorage.removeItem('dnb_room_code');
+      window.sessionStorage.removeItem('dnb_player_id');
+    } catch {
+      // Ignore storage errors
+    }
+    setRole('local');
+    setRoomCode(null);
+    setRemoteRoom(null);
+    setMyPlayerId(null);
+    setLiveRoomError('');
+    setShowLiveRoomModal(false);
+  };
+
+  // Global UI Toggles
+  const toggleMute = () => {
+    const next = !muted;
+    setMuted(next);
+    sound.setMuted(next);
+    if (!next) sound.playClick();
+  };
+
+  const toggleTvMode = () => {
+    sound.playClick();
+    const next = !isTvMode;
+    setIsTvMode(next);
+    try {
+      if (next && document.fullscreenEnabled && !document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else if (!next && document.fullscreenElement) {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    } catch {
+      // Ignore fullscreen restrictions inside embedded iframes
+    }
+  };
+
+  // Lobby Handlers (Moderator / Local)
+  const handleAddPlayer = () => {
+    if (!isModerator || players.length >= 8) return;
+    sound.playClick();
+    mutateRoom((current) => {
+      if (current.players.length >= 8) return null;
+      const nextIdx = current.players.length;
+      const avatar = AVATAR_OPTIONS[nextIdx % AVATAR_OPTIONS.length].id;
+      const defaultName = DEFAULT_NAMES[nextIdx % DEFAULT_NAMES.length];
+      return {
+        ...current,
+        players: [
+          ...current.players,
+          {
+            id: `p-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            name: defaultName,
+            avatarId: avatar,
+            score: 0,
+          },
+        ],
+      };
+    });
+    setLobbyError('');
+  };
+
+  const handleRemovePlayer = (id: string) => {
+    if (!isModerator || players.length <= 2) return;
+    sound.playClick();
+    mutateRoom((current) => {
+      if (current.players.length <= 2) return null;
+      return {
+        ...current,
+        players: current.players.filter((p) => p.id !== id),
+      };
+    });
+  };
+
+  const handleUpdatePlayerName = (id: string, name: string) => {
+    if (!isModerator) return;
+    mutateRoom((current) => ({
+      ...current,
+      players: current.players.map((p) => (p.id === id ? { ...p, name } : p)),
+    }));
+    if (lobbyError) setLobbyError('');
+  };
+
+  const handleUpdatePlayerAvatar = (id: string, avatarId: AvatarId) => {
+    if (!isModerator) return;
+    sound.playClick();
+    mutateRoom((current) => ({
+      ...current,
+      players: current.players.map((p) => (p.id === id ? { ...p, avatarId } : p)),
+    }));
+  };
+
+  const handleStartGame = () => {
+    if (!isModerator) return;
+    if (players.length < 2) {
+      setLobbyError('අවම වශයෙන් ක්‍රීඩකයන් 2 දෙනෙකු අවශ්‍යයි.');
+      return;
+    }
+    sound.playFanfare();
+    setShowPlayerDrawer(false);
+    mutateRoom((current) => {
+      const trimmed = current.players.map((p, idx) => ({
+        ...p,
+        name: p.name.trim() || `ක්‍රීඩක ${idx + 1}`,
+        score: 0,
+      }));
+      if (trimmed.length < 2) return null;
+      return {
+        ...current,
+        players: trimmed,
+        currentTurnIndex: 0,
+        isSpinning: false,
+        spinState: null,
+        landedSliceId: null,
+        activeModal: null,
+        usedQuestionIds: [],
+        usedPromptIds: [],
+        screen: 'GAME',
+      };
+    });
+  };
+
+  const handleBackToLobby = () => {
+    if (!isModerator) return;
+    sound.playClick();
+    mutateRoom((current) => ({
+      ...current,
+      screen: 'LOBBY',
+      isSpinning: false,
+      spinState: null,
+      landedSliceId: null,
+      activeModal: null,
+      players: current.players.map((p) => ({ ...p, score: 0 })),
+    }));
+  };
+
+  // Wheel Spin Synchronization
+  const spinLaunchTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (spinLaunchTimerRef.current !== null) {
+        window.clearTimeout(spinLaunchTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleSpinStart = () => {
+    if (!canSpinWheel || isSpinning || activeModal !== null) return;
+    const sliceIndex = Math.floor(Math.random() * WHEEL_SLICES.length);
+    const insideRatio = 0.2 + Math.random() * 0.6;
+    const extraTurns = 6 + Math.floor(Math.random() * 4);
+    const spinId = `sp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
+    mutateRoom((current) => {
+      if (current.isSpinning || current.activeModal !== null) return null;
+      return {
+        ...current,
+        isSpinning: true,
+        landedSliceId: null,
+        spinState: {
+          spinId,
+          sliceIndex,
+          insideRatio,
+          extraTurns,
+          startedAt: Date.now(),
+          initiatorId: clientId,
+        },
+      };
+    });
+  };
+
+  const handleSpinEnd = (slice: WheelSlice) => {
+    sound.playStealChime();
+    const completedSpinId = spinState?.spinId ?? null;
+    const shouldCommit = isModerator || spinState?.initiatorId === clientId;
+    if (!shouldCommit || !completedSpinId) return;
+
+    mutateRoom((current) => {
+      if (!current.isSpinning || current.spinState?.spinId !== completedSpinId) return null;
+      return {
+        ...current,
+        isSpinning: false,
+        landedSliceId: slice.id,
+      };
+    });
+
+    if (spinLaunchTimerRef.current !== null) {
+      window.clearTimeout(spinLaunchTimerRef.current);
+    }
+
+    spinLaunchTimerRef.current = window.setTimeout(() => {
+      spinLaunchTimerRef.current = null;
+      mutateRoom((current) => {
+        if (current.activeModal !== null || current.spinState?.spinId !== completedSpinId) {
+          return null;
+        }
+        const turnPlayer =
+          current.players[current.currentTurnIndex % Math.max(1, current.players.length)] ??
+          current.players[0];
+        if (!turnPlayer) return null;
+
+        if (slice.kind === 'trivia') {
+          const { question, nextUsedQuestionIds } = pickQuestionForCategory(
+            slice.id as TriviaCategory,
+            current.usedQuestionIds
+          );
+          return {
+            ...current,
+            isSpinning: false,
+            landedSliceId: slice.id,
+            usedQuestionIds: nextUsedQuestionIds,
+            activeModal: {
+              type: 'trivia',
+              question,
+              originalPlayerId: turnPlayer.id,
+              phase: 'ANSWERING',
+              answeringPlayerId: turnPlayer.id,
+              passedPlayerIds: [],
+              timeLeft: 60,
+              selectedOption: null,
+              resultKind: null,
+              penalizedPlayerId: null,
+            },
+          };
+        }
+
+        if (slice.kind === 'duel') {
+          const { prompt, nextUsedPromptIds } = pickDuelPromptFromList(current.usedPromptIds);
+          return {
+            ...current,
+            isSpinning: false,
+            landedSliceId: slice.id,
+            usedPromptIds: nextUsedPromptIds,
+            activeModal: {
+              type: 'duel',
+              prompt,
+              activePlayerId: turnPlayer.id,
+              isDemo: false,
+              step: 'PICK_OPPONENT',
+              opponentId: null,
+              currentBid: 0,
+              highestBidderId: null,
+              respondingPlayerId: null,
+              timeLeft: 60,
+              timerRunning: false,
+              count: 0,
+              winnerId: null,
+              bidderSucceeded: false,
+            },
+          };
+        }
+
+        if (slice.kind === 'ask') {
+          return {
+            ...current,
+            isSpinning: false,
+            landedSliceId: slice.id,
+            activeModal: {
+              type: 'ask',
+              activePlayerId: turnPlayer.id,
+              step: 'PICK_OPPONENT',
+              opponentId: null,
+              timeLeft: 60,
+              timerRunning: false,
+              answeredRight: false,
+            },
+          };
+        }
+
+        return {
+          ...current,
+          isSpinning: false,
+          landedSliceId: slice.id,
+          activeModal: {
+            type: 'dice',
+            activePlayerId: turnPlayer.id,
+            step: 'PICK_OPPONENT',
+            opponentId: null,
+            mode: 'high',
+            p1Dice: null,
+            p2Dice: null,
+            rollingWho: null,
+            isTie: false,
+            winnerId: null,
+          },
+        };
+      });
+    }, 520);
+  };
+
+  // Trivia Handlers
+  const handleTriviaSelectOption = (index: number) => {
+    mutateRoom((current) => {
+      if (current.activeModal?.type !== 'trivia' || current.activeModal.phase !== 'ANSWERING') {
+        return null;
+      }
+      const m = current.activeModal;
+      const isRight = index === m.question.correctIndex;
+      if (isRight) {
+        return {
+          ...current,
+          players: awardPlayerPoints(current.players, m.answeringPlayerId, 1),
+          confettiCount: current.confettiCount + 1,
+          activeModal: {
+            ...m,
+            phase: 'RESULT',
+            selectedOption: index,
+            resultKind: 'correct',
+          },
+        };
+      }
+      return {
+        ...current,
+        players: awardPlayerPoints(current.players, m.answeringPlayerId, -1),
+        activeModal: {
+          ...m,
+          phase: 'RESULT',
+          selectedOption: index,
+          resultKind: 'wrong',
+          penalizedPlayerId: m.answeringPlayerId,
+        },
+      };
+    });
+  };
+
+  const handleTriviaPass = () => {
+    sound.playClick();
+    mutateRoom((current) => {
+      if (current.activeModal?.type !== 'trivia' || current.activeModal.phase !== 'ANSWERING') {
+        return null;
+      }
+      const m = current.activeModal;
+      return {
+        ...current,
+        activeModal: {
+          ...m,
+          phase: 'STEAL_PICK',
+          passedPlayerIds: m.passedPlayerIds.includes(m.answeringPlayerId)
+            ? m.passedPlayerIds
+            : [...m.passedPlayerIds, m.answeringPlayerId],
+        },
+      };
+    });
+  };
+
+  const handleTriviaPickStealer = (playerId: string) => {
+    sound.playClick();
+    mutateRoom((current) => {
+      if (current.activeModal?.type !== 'trivia' || current.activeModal.phase !== 'STEAL_PICK') {
+        return null;
+      }
+      return {
+        ...current,
+        activeModal: {
+          ...current.activeModal,
+          answeringPlayerId: playerId,
+          timeLeft: 60,
+          selectedOption: null,
+          phase: 'ANSWERING',
+        },
+      };
+    });
+  };
+
+  const handleTriviaNobodyKnows = () => {
+    sound.playClick();
+    mutateRoom((current) => {
+      if (current.activeModal?.type !== 'trivia' || current.activeModal.phase !== 'STEAL_PICK') {
+        return null;
+      }
+      return {
+        ...current,
+        activeModal: {
+          ...current.activeModal,
+          resultKind: 'skipped',
+          phase: 'RESULT',
+        },
+      };
+    });
+  };
+
+  const handleTriviaTick = () => {
+    mutateRoom((current) => {
+      if (current.activeModal?.type !== 'trivia' || current.activeModal.phase !== 'ANSWERING') {
+        return null;
+      }
+      const m = current.activeModal;
+      const next = Math.max(0, m.timeLeft - 1);
+      if (next === 0) {
+        return {
+          ...current,
+          players: awardPlayerPoints(current.players, m.answeringPlayerId, -1),
+          activeModal: {
+            ...m,
+            timeLeft: 0,
+            phase: 'RESULT',
+            resultKind: 'timeout',
+            penalizedPlayerId: m.answeringPlayerId,
+          },
+        };
+      }
+      return {
+        ...current,
+        activeModal: {
+          ...m,
+          timeLeft: next,
+        },
+      };
+    });
+  };
+
+  // Shared Duel Updater (reused by both Live/Local room and local Demo Duel)
+  const reduceDuelState = (
+    m: SyncedDuelState,
+    action:
+      | { kind: 'pickOpponent'; id: string }
+      | { kind: 'raiseBid'; increment: number }
+      | { kind: 'callBluff' }
+      | { kind: 'toggleTimer'; running: boolean }
+      | { kind: 'tick' }
+      | { kind: 'adjustCount'; delta: 1 | -1 }
+      | { kind: 'failChallenge' }
+  ): { nextDuel: SyncedDuelState; awardPlayerId: string | null; triggerWinConfetti: boolean } | null => {
+    switch (action.kind) {
+      case 'pickOpponent': {
+        if (m.step !== 'PICK_OPPONENT') return null;
+        return {
+          nextDuel: {
+            ...m,
+            opponentId: action.id,
+            currentBid: 0,
+            highestBidderId: null,
+            respondingPlayerId: m.activePlayerId,
+            step: 'BIDDING',
+          },
+          awardPlayerId: null,
+          triggerWinConfetti: false,
+        };
+      }
+      case 'raiseBid': {
+        if (m.step !== 'BIDDING' || !m.respondingPlayerId || !m.opponentId) return null;
+        const nextBid = m.currentBid + action.increment;
+        const nextResponder =
+          m.respondingPlayerId === m.activePlayerId ? m.opponentId : m.activePlayerId;
+        return {
+          nextDuel: {
+            ...m,
+            currentBid: nextBid,
+            highestBidderId: m.respondingPlayerId,
+            respondingPlayerId: nextResponder,
+          },
+          awardPlayerId: null,
+          triggerWinConfetti: false,
+        };
+      }
+      case 'callBluff': {
+        if (m.step !== 'BIDDING' || m.currentBid <= 0) return null;
+        return {
+          nextDuel: {
+            ...m,
+            timeLeft: 60,
+            count: 0,
+            timerRunning: false,
+            step: 'CHALLENGE_TIMER',
+          },
+          awardPlayerId: null,
+          triggerWinConfetti: false,
+        };
+      }
+      case 'toggleTimer': {
+        if (m.step !== 'CHALLENGE_TIMER') return null;
+        return {
+          nextDuel: {
+            ...m,
+            timerRunning: action.running,
+          },
+          awardPlayerId: null,
+          triggerWinConfetti: false,
+        };
+      }
+      case 'tick': {
+        if (m.step !== 'CHALLENGE_TIMER' || !m.timerRunning) return null;
+        const next = Math.max(0, m.timeLeft - 1);
+        if (next === 0) {
+          const challengerId =
+            m.highestBidderId === m.activePlayerId
+              ? m.opponentId ?? m.activePlayerId
+              : m.activePlayerId;
+          return {
+            nextDuel: {
+              ...m,
+              timeLeft: 0,
+              timerRunning: false,
+              winnerId: challengerId,
+              bidderSucceeded: false,
+              step: 'RESULT',
+            },
+            awardPlayerId: challengerId,
+            triggerWinConfetti: false,
+          };
+        }
+        return {
+          nextDuel: {
+            ...m,
+            timeLeft: next,
+          },
+          awardPlayerId: null,
+          triggerWinConfetti: false,
+        };
+      }
+      case 'adjustCount': {
+        if (m.step !== 'CHALLENGE_TIMER') return null;
+        const nextCount = Math.max(0, m.count + action.delta);
+        if (action.delta > 0 && nextCount >= m.currentBid) {
+          const bidderId = m.highestBidderId ?? m.activePlayerId;
+          return {
+            nextDuel: {
+              ...m,
+              count: nextCount,
+              timerRunning: false,
+              winnerId: bidderId,
+              bidderSucceeded: true,
+              step: 'RESULT',
+            },
+            awardPlayerId: bidderId,
+            triggerWinConfetti: true,
+          };
+        }
+        return {
+          nextDuel: {
+            ...m,
+            count: nextCount,
+          },
+          awardPlayerId: null,
+          triggerWinConfetti: false,
+        };
+      }
+      case 'failChallenge': {
+        if (m.step !== 'CHALLENGE_TIMER') return null;
+        const challengerId =
+          m.highestBidderId === m.activePlayerId
+            ? m.opponentId ?? m.activePlayerId
+            : m.activePlayerId;
+        return {
+          nextDuel: {
+            ...m,
+            timerRunning: false,
+            winnerId: challengerId,
+            bidderSucceeded: false,
+            step: 'RESULT',
+          },
+          awardPlayerId: challengerId,
+          triggerWinConfetti: false,
+        };
+      }
+    }
+  };
+
+  const dispatchDuelAction = (
+    action: Parameters<typeof reduceDuelState>[1],
+    isDemoInstance = false
+  ) => {
+    if (isDemoInstance) {
+      setDemoDuelState((prev) => {
+        if (!prev) return prev;
+        const res = reduceDuelState(prev, action);
+        if (!res) return prev;
+        if (res.triggerWinConfetti) {
+          setConfettiTrigger((c) => c + 1);
+        }
+        return res.nextDuel;
+      });
+      return;
+    }
+
+    mutateRoom((current) => {
+      if (current.activeModal?.type !== 'duel') return null;
+      const res = reduceDuelState(current.activeModal, action);
+      if (!res) return null;
+      return {
+        ...current,
+        players: res.awardPlayerId
+          ? awardPlayerPoints(current.players, res.awardPlayerId, 2)
+          : current.players,
+        confettiCount: res.triggerWinConfetti ? current.confettiCount + 1 : current.confettiCount,
+        activeModal: res.nextDuel,
+      };
+    });
+  };
+
+  // Dice Duel Handlers
+  const handleDicePickOpponent = (id: string) => {
+    mutateRoom((current) => {
+      if (current.activeModal?.type !== 'dice' || current.activeModal.step !== 'PICK_OPPONENT') {
+        return null;
+      }
+      return {
+        ...current,
+        activeModal: {
+          ...current.activeModal,
+          opponentId: id,
+          step: 'PICK_MODE',
+        },
+      };
+    });
+  };
+
+  const handleDicePickMode = (mode: 'high' | 'low') => {
+    mutateRoom((current) => {
+      if (current.activeModal?.type !== 'dice' || current.activeModal.step !== 'PICK_MODE') {
+        return null;
+      }
+      return {
+        ...current,
+        activeModal: {
+          ...current.activeModal,
+          mode,
+          p1Dice: null,
+          p2Dice: null,
+          rollingWho: null,
+          isTie: false,
+          winnerId: null,
+          step: 'ROLLING',
+        },
+      };
+    });
+  };
+
+  const handleDiceStartRoll = (who: 'p1' | 'p2') => {
+    mutateRoom((current) => {
+      if (current.activeModal?.type !== 'dice' || current.activeModal.step !== 'ROLLING') {
+        return null;
+      }
+      if (current.activeModal.rollingWho !== null) return null;
+      return {
+        ...current,
+        activeModal: {
+          ...current.activeModal,
+          rollingWho: who,
+        },
+      };
+    });
+  };
+
+  const handleDiceCommitRoll = (who: 'p1' | 'p2', dice: [number, number]) => {
+    mutateRoom((current) => {
+      if (current.activeModal?.type !== 'dice' || current.activeModal.step !== 'ROLLING') {
+        return null;
+      }
+      const m = current.activeModal;
+      if (who === 'p1') {
+        return {
+          ...current,
+          activeModal: {
+            ...m,
+            rollingWho: null,
+            p1Dice: dice,
+          },
+        };
+      }
+
+      const p1Sum = (m.p1Dice?.[0] ?? 0) + (m.p1Dice?.[1] ?? 0);
+      const p2Sum = dice[0] + dice[1];
+
+      if (p1Sum === p2Sum || !m.opponentId) {
+        return {
+          ...current,
+          activeModal: {
+            ...m,
+            rollingWho: null,
+            p2Dice: dice,
+            isTie: true,
+          },
+        };
+      }
+
+      const p1Wins = m.mode === 'high' ? p1Sum > p2Sum : p1Sum < p2Sum;
+      const winId = p1Wins ? m.activePlayerId : m.opponentId;
+      return {
+        ...current,
+        players: awardPlayerPoints(current.players, winId, 2),
+        confettiCount: current.confettiCount + 1,
+        activeModal: {
+          ...m,
+          rollingWho: null,
+          p2Dice: dice,
+          isTie: false,
+          winnerId: winId,
+          step: 'RESULT',
+        },
+      };
+    });
+  };
+
+  const handleDiceRerollTie = () => {
+    mutateRoom((current) => {
+      if (current.activeModal?.type !== 'dice' || current.activeModal.step !== 'ROLLING') {
+        return null;
+      }
+      return {
+        ...current,
+        activeModal: {
+          ...current.activeModal,
+          p1Dice: null,
+          p2Dice: null,
+          rollingWho: null,
+          isTie: false,
+        },
+      };
+    });
+  };
+
+  // Ahapan Balanna Handlers
+  const handleAskPickOpponent = (id: string) => {
+    mutateRoom((current) => {
+      if (current.activeModal?.type !== 'ask' || current.activeModal.step !== 'PICK_OPPONENT') {
+        return null;
+      }
+      return {
+        ...current,
+        activeModal: {
+          ...current.activeModal,
+          opponentId: id,
+          timeLeft: 60,
+          timerRunning: false,
+          step: 'ASKING',
+        },
+      };
+    });
+  };
+
+  const handleAskToggleTimer = (running: boolean) => {
+    mutateRoom((current) => {
+      if (current.activeModal?.type !== 'ask' || current.activeModal.step !== 'ASKING') {
+        return null;
+      }
+      return {
+        ...current,
+        activeModal: {
+          ...current.activeModal,
+          timerRunning: running,
+        },
+      };
+    });
+  };
+
+  const handleAskTick = () => {
+    mutateRoom((current) => {
+      if (
+        current.activeModal?.type !== 'ask' ||
+        current.activeModal.step !== 'ASKING' ||
+        !current.activeModal.timerRunning
+      ) {
+        return null;
+      }
+      const next = Math.max(0, current.activeModal.timeLeft - 1);
+      return {
+        ...current,
+        activeModal: {
+          ...current.activeModal,
+          timeLeft: next,
+          timerRunning: next === 0 ? false : current.activeModal.timerRunning,
+        },
+      };
+    });
+  };
+
+  const handleAskJudge = (correct: boolean) => {
+    mutateRoom((current) => {
+      if (current.activeModal?.type !== 'ask' || current.activeModal.step !== 'ASKING') {
+        return null;
+      }
+      const m = current.activeModal;
+      return {
+        ...current,
+        players: correct ? awardPlayerPoints(current.players, m.activePlayerId, 1) : current.players,
+        confettiCount: correct ? current.confettiCount + 1 : current.confettiCount,
+        activeModal: {
+          ...m,
+          timerRunning: false,
+          answeredRight: correct,
+          step: 'RESULT',
+        },
+      };
+    });
+  };
+
+  // Demo Duel & Turn Advance
+  const handleStartDemoDuel = () => {
+    sound.playStealChime();
+    setShowQuickInfo(false);
+    const demoCandidates = DUEL_PROMPTS.filter((p) => p.id === 'dp-1' || p.id === 'dp-2');
+    const prompt =
+      demoCandidates[Math.floor(Math.random() * demoCandidates.length)] ?? DUEL_PROMPTS[0];
+    setDemoDuelState({
+      type: 'duel',
+      prompt,
+      activePlayerId: activePlayer?.id ?? 'p-1',
+      isDemo: true,
+      step: 'PICK_OPPONENT',
+      opponentId: null,
+      currentBid: 0,
+      highestBidderId: null,
+      respondingPlayerId: null,
+      timeLeft: 60,
+      timerRunning: false,
+      count: 0,
+      winnerId: null,
+      bidderSucceeded: false,
+    });
+  };
+
+  const handleCompleteTurn = () => {
+    mutateRoom((current) => {
+      if (current.activeModal === null) return null;
+      const len = Math.max(1, current.players.length);
+      return {
+        ...current,
+        activeModal: null,
+        landedSliceId: null,
+        isSpinning: false,
+        currentTurnIndex: (current.currentTurnIndex + 1) % len,
+      };
+    });
+  };
+
+  return (
+    <div
+      className={`veranda-pattern relative flex flex-col ${
+        isTvMode ? 'h-dvh overflow-hidden' : 'min-h-screen'
+      }`}
+    >
+      <VerandaBackdrop />
+      <ConfettiOverlay trigger={confettiTrigger} />
+
+      {/* Top Navigation Bar */}
+      <header
+        className={`relative z-10 w-full mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-2.5 shrink-0 ${
+          isTvMode ? 'max-w-[1680px] pt-2.5 sm:pt-3 pb-1.5' : 'max-w-6xl pt-12 sm:pt-16 pb-3'
+        }`}
+      >
+        <div className="flex items-center gap-3 min-w-0 bg-[#FFF9EE]/95 px-3.5 py-1.5 rounded-2xl border-2 border-[#3B261D] shadow-[0_3px_0_#3B261D]">
+          <span
+            className={`font-display font-bold text-[#3B261D] tracking-tight whitespace-nowrap truncate ${
+              isTvMode ? 'text-xl sm:text-3xl' : 'text-lg sm:text-2xl'
+            }`}
+          >
+            DANNE NA BAN <span className="font-sinhala text-[#C85A32]">(දන්නේ නෑ බං)</span>
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              sound.playClick();
+              setLiveRoomError('');
+              setLiveRoomInitialTab(role === 'player' ? 'player' : role === 'tv' ? 'tv' : 'host');
+              setShowLiveRoomModal(true);
+            }}
+            aria-label="සජීවී කාමරය"
+            className={`retro-btn px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+              role !== 'local' && roomCode
+                ? 'bg-[#6B8E4E] hover:bg-[#5e7f43] text-[#FFF9EE]'
+                : 'bg-[#FFF9EE] hover:bg-[#3E8E8C]/20 text-[#3B261D]'
+            }`}
+          >
+            <Radio className={`w-4 h-4 ${role !== 'local' && roomCode ? 'text-[#FFF9EE]' : 'text-[#C85A32]'}`} />
+            {role !== 'local' && roomCode ? (
+              <span className="font-display tracking-wider">LIVE · {roomCode}</span>
+            ) : (
+              <span className="font-sinhala">සජීවී කාමරය</span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              sound.playClick();
+              setShowQuickInfo(true);
+            }}
+            aria-label="ක්‍රීඩා කරන හැටි"
+            className="retro-btn bg-[#FFF9EE] hover:bg-[#E6B33D]/30 text-[#3B261D] px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+          >
+            <HelpCircle className="w-4 h-4 text-[#C85A32]" />
+            <span className="font-sinhala">ක්‍රීඩා නීති</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleTvMode}
+            aria-pressed={isTvMode}
+            aria-label={isTvMode ? 'සාමාන්‍ය පෙනුමට මාරු වන්න' : 'ටීවී පෙනුමට මාරු වන්න'}
+            className={`retro-btn px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+              isTvMode
+                ? 'bg-[#3E8E8C] hover:bg-[#347b79] text-[#FFF9EE]'
+                : 'bg-[#FFF9EE] hover:bg-[#3E8E8C]/20 text-[#3B261D]'
+            }`}
+          >
+            {isTvMode ? <Monitor className="w-4 h-4" /> : <Tv className="w-4 h-4 text-[#3E8E8C]" />}
+            <span className="font-display">{isTvMode ? 'Exit TV' : 'TV View'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleMute}
+            aria-label={muted ? 'ශබ්දය සක්‍රීය කරන්න' : 'ශබ්දය නිහඬ කරන්න'}
+            className="retro-btn bg-[#FFF9EE] hover:bg-[#E6B33D]/30 text-[#3B261D] px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+          >
+            {muted ? <VolumeX className="w-4 h-4 text-[#C85A32]" /> : <Volume2 className="w-4 h-4 text-[#3E8E8C]" />}
+            <span className="font-display">{muted ? 'Unmute' : 'Mute'}</span>
+          </button>
+
+          {screen === 'GAME' && isModerator && (
+            <button
+              type="button"
+              onClick={handleBackToLobby}
+              className="retro-btn bg-[#E6B33D] hover:bg-[#d9a62e] text-[#3B261D] px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span className="font-sinhala">නව තරගයක්</span>
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* MAIN CONTENT */}
+      <main
+        className={`relative z-10 flex-1 w-full mx-auto px-4 sm:px-6 ${
+          isTvMode
+            ? 'max-w-[1680px] min-h-0 flex flex-col overflow-hidden pb-3'
+            : 'max-w-6xl pb-10'
+        }`}
+      >
+        {screen === 'LOBBY' ? (
+          isTvMode ? (
+            /* TV LOBBY: Title + Big Veranda Picture Take Center Stage, Compact Players + Side Drawer */
+            <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+              <section className="retro-card rounded-3xl p-5 sm:p-7 flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[1.35fr_0.65fr] gap-6 items-stretch overflow-hidden">
+                {/* Big Featured Veranda Illustration */}
+                <div className="rounded-2xl overflow-hidden border-[3.5px] border-[#3B261D] shadow-[0_5px_0_#3B261D] bg-[#FBF3E4] min-h-0 h-full">
+                  <img
+                    src="/assets/veranda_scene.png"
+                    alt="Sri Lankan friends playing a party wheel game on a sunny tropical veranda"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover object-center"
+                  />
+                </div>
+
+                {/* Right Column: Giant Title, Compact Player Chips + Side Popup Trigger, Start CTA */}
+                <div className="flex flex-col justify-between min-h-0 gap-4 py-1">
+                  <div className="text-center lg:text-left">
+                    <div className="flex justify-center lg:justify-start items-center gap-2 mb-3">
+                      <CartoonAvatar avatarId="01-sunil" size={48} />
+                      <CartoonAvatar avatarId="02-ruwani" size={48} />
+                      <CartoonAvatar avatarId="03-kasun" size={48} />
+                      <CartoonAvatar avatarId="04-nilmini" size={48} />
+                    </div>
+
+                    <h1 className="font-display text-4xl sm:text-5xl xl:text-6xl font-bold text-[#3B261D] tracking-tight leading-none">
+                      DANNE NA BAN
+                      <span className="block font-sinhala text-3xl sm:text-4xl xl:text-5xl text-[#C85A32] mt-2">
+                        දන්නේ නෑ බං
+                      </span>
+                    </h1>
+
+                    <p className="mt-3 text-base sm:text-lg font-semibold text-[#3B261D]/85 font-sinhala leading-snug">
+                      සිංහල ප්‍රශ්න · <strong className="text-[#C85A32]">වරෙන් වලියට</strong> ·{' '}
+                      <strong className="text-[#8C4256]">වැඩි අඩු</strong> ·{' '}
+                      <strong className="text-[#2E6F6D]">අහපන් බලන්න</strong>
+                    </p>
+                  </div>
+
+                  {/* Compact Player Strip + Side Popup Button */}
+                  <div className="bg-[#FBF3E4] border-2 border-[#3B261D] rounded-2xl p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-extrabold text-[#3B261D] font-sinhala">
+                        ක්‍රීඩකයන් ({players.length}/8)
+                      </span>
+                      {isModerator && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sound.playClick();
+                            setShowPlayerDrawer(true);
+                          }}
+                          className="retro-btn bg-[#3E8E8C] hover:bg-[#347b79] text-[#FFF9EE] px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Users className="w-4 h-4" />
+                          <span className="font-sinhala">ක්‍රීඩකයන් තෝරන්න</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {players.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => {
+                            if (!isModerator) return;
+                            sound.playClick();
+                            setShowPlayerDrawer(true);
+                          }}
+                          className={`border-2 border-[#3B261D] rounded-xl px-2.5 py-1 flex items-center gap-1.5 ${
+                            p.id === myPlayerId ? 'bg-[#E6B33D]/50' : 'bg-[#FFF9EE]'
+                          } ${isModerator ? 'hover:bg-[#E6B33D]/30 cursor-pointer' : 'cursor-default'}`}
+                        >
+                          <CartoonAvatar avatarId={p.avatarId} size={26} />
+                          <span className="text-xs sm:text-sm font-bold text-[#3B261D] truncate max-w-[95px]">
+                            {p.name}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Primary Start CTA or Waiting Banner */}
+                  {isModerator ? (
+                    <button
+                      type="button"
+                      onClick={handleStartGame}
+                      className="retro-btn w-full bg-[#C85A32] hover:bg-[#b54e29] text-[#FFF9EE] px-6 py-4 rounded-2xl text-xl sm:text-2xl font-extrabold flex items-center justify-center gap-3 cursor-pointer"
+                    >
+                      <Play className="w-6 h-6 fill-current" />
+                      <span className="font-display">Start Game</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-sinhala">ක්‍රීඩාව අරඹන්න</span>
+                    </button>
+                  ) : (
+                    <div className="bg-[#E6B33D]/30 border-2 border-[#3B261D] rounded-2xl px-5 py-4 text-center">
+                      <p className="font-extrabold text-base sm:text-lg text-[#3B261D] font-sinhala">
+                        පාලක විසින් තරගය අරඹන තෙක් රැඳී සිටින්න...
+                      </p>
+                      {roomCode && (
+                        <p className="text-xs font-bold text-[#C85A32] font-display tracking-wider mt-1">
+                          ROOM CODE: {roomCode}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </section>
+            </div>
+          ) : (
+            <div className="space-y-6 mt-2">
+              {/* Standard Lobby Hero Showcase */}
+              <section className="retro-card rounded-3xl p-5 sm:p-7 overflow-hidden">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+                  <div className="rounded-2xl overflow-hidden border-[3px] border-[#3B261D] shadow-[0_4px_0_#3B261D] bg-[#FBF3E4] min-h-[210px]">
+                    <img
+                      src="/assets/veranda_scene.png"
+                      alt="Sri Lankan friends playing a party wheel game on a sunny tropical veranda"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+
+                  <div className="flex flex-col justify-center text-center lg:text-left">
+                    <div className="flex justify-center lg:justify-start items-center gap-2.5 mb-3">
+                      <CartoonAvatar avatarId="01-sunil" size={52} />
+                      <CartoonAvatar avatarId="02-ruwani" size={52} />
+                      <CartoonAvatar avatarId="03-kasun" size={52} />
+                      <CartoonAvatar avatarId="04-nilmini" size={52} />
+                    </div>
+
+                    <h1 className="font-display text-3xl sm:text-5xl font-bold text-[#3B261D] tracking-tight text-balance">
+                      DANNE NA BAN
+                      <span className="block font-sinhala text-2xl sm:text-4xl text-[#C85A32] mt-1">
+                        දන්නේ නෑ බං
+                      </span>
+                    </h1>
+
+                    <p className="mt-3 text-base sm:text-lg font-semibold text-[#3B261D]/85 font-sinhala leading-relaxed">
+                      සිංහල සාමාන්‍ය දැනීම ප්‍රශ්න, <strong className="text-[#C85A32]">වරෙන් වලියට</strong> ලංසු සටන්,{' '}
+                      <strong className="text-[#8C4256]">වැඩි අඩු</strong> දාදු කැට අභියෝග සහ{' '}
+                      <strong className="text-[#2E6F6D]">අහපන් බලන්න</strong> සමඟ සුපිරි සිංහල සාද ක්‍රීඩාව!
+                    </p>
+
+                    <div className="mt-4 flex flex-wrap items-center justify-center lg:justify-start gap-x-2.5 gap-y-1 text-sm font-bold text-[#3B261D]/80 font-sinhala">
+                      <span>ප්‍රශ්න වට</span>
+                      <span aria-hidden="true">·</span>
+                      <span>වරෙන් වලියට</span>
+                      <span aria-hidden="true">·</span>
+                      <span>වැඩි අඩු</span>
+                      <span aria-hidden="true">·</span>
+                      <span>අහපන් බලන්න</span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              {/* Player Setup Section (Moderator/Local) OR Live Room Waiting Panel (Player/TV) */}
+              {isModerator ? (
+                <section className="retro-card rounded-3xl p-5 sm:p-7">
+                  <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+                    <div>
+                      <h2 className="text-xl sm:text-2xl font-extrabold text-[#3B261D] font-sinhala">
+                        ක්‍රීඩකයන් එක් කරන්න ({players.length}/8)
+                      </h2>
+                      <p className="text-sm font-medium text-[#3B261D]/75 font-sinhala">
+                        නම් ලියා ඔබ කැමති කාටූන් චරිතය තෝරන්න
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleAddPlayer}
+                      disabled={players.length >= 8}
+                      className="retro-btn bg-[#3E8E8C] hover:bg-[#347b79] text-[#FFF9EE] px-4 py-2.5 rounded-2xl font-bold text-sm sm:text-base flex items-center gap-2 cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span className="font-sinhala">ක්‍රීඩකයෙක් එක් කරන්න</span>
+                    </button>
+                  </div>
+
+                  {lobbyError && (
+                    <p className="mb-3 text-sm font-bold text-[#C85A32] font-sinhala">
+                      {lobbyError}
+                    </p>
+                  )}
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {players.map((player, index) => (
+                      <div
+                        key={player.id}
+                        className="bg-[#FBF3E4] border-2 border-[#3B261D] rounded-2xl p-4 flex flex-col gap-3.5"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <CartoonAvatar avatarId={player.avatarId} size={58} className="shrink-0" />
+
+                          <div className="flex-1 min-w-0">
+                            <label
+                              htmlFor={`player-name-${player.id}`}
+                              className="block text-xs font-bold text-[#3B261D]/70 font-sinhala mb-1"
+                            >
+                              ක්‍රීඩක {index + 1}
+                            </label>
+                            <input
+                              id={`player-name-${player.id}`}
+                              type="text"
+                              value={player.name}
+                              maxLength={20}
+                              onChange={(e) => handleUpdatePlayerName(player.id, e.target.value)}
+                              placeholder={`ක්‍රීඩක ${index + 1}`}
+                              className="w-full bg-[#FFF9EE] border-2 border-[#3B261D] rounded-xl px-3 py-2 font-bold text-[#3B261D] focus:outline-none focus:ring-2 focus:ring-[#C85A32]"
+                            />
+                          </div>
+
+                          {players.length > 2 && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemovePlayer(player.id)}
+                              aria-label={`${player.name} ඉවත් කරන්න`}
+                              className="retro-btn bg-[#FFF9EE] hover:bg-[#C85A32]/15 text-[#C85A32] w-10 h-10 rounded-xl flex items-center justify-center shrink-0 cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+
+                        {/* 10-Character Selector Grid (5x2) */}
+                        <div>
+                          <p className="text-xs font-bold text-[#3B261D]/70 font-sinhala mb-2">
+                            චරිතය තෝරන්න:
+                          </p>
+                          <div className="grid grid-cols-5 gap-1.5">
+                            {AVATAR_OPTIONS.map((av) => {
+                              const selected = player.avatarId === av.id;
+                              return (
+                                <button
+                                  key={av.id}
+                                  type="button"
+                                  onClick={() => handleUpdatePlayerAvatar(player.id, av.id)}
+                                  title={av.label}
+                                  aria-label={av.label}
+                                  className={`p-1 gap-0.5 rounded-xl border-2 transition-transform cursor-pointer flex flex-col items-center ${
+                                    selected
+                                      ? 'bg-[#E6B33D] border-[#3B261D] scale-105 shadow-[0_2px_0_#3B261D]'
+                                      : 'bg-[#FFF9EE] border-[#3B261D]/25 hover:border-[#3B261D]'
+                                  }`}
+                                >
+                                  <CartoonAvatar avatarId={av.id} size={44} />
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="mt-7 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={handleStartGame}
+                      className="retro-btn bg-[#C85A32] hover:bg-[#b54e29] text-[#FFF9EE] px-10 py-4 rounded-2xl text-xl sm:text-2xl font-extrabold flex items-center gap-3 cursor-pointer"
+                    >
+                      <Play className="w-6 h-6 fill-current" />
+                      <span className="font-display">Start Game</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-sinhala">ක්‍රීඩාව අරඹන්න</span>
+                    </button>
+                  </div>
+                </section>
+              ) : (
+                <section className="retro-card rounded-3xl p-5 sm:p-7 space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-xl sm:text-2xl font-extrabold text-[#3B261D] font-sinhala">
+                        සජීවී ක්‍රීඩා කාමරය · {roomCode}
+                      </h2>
+                      <p className="text-sm font-bold text-[#C85A32] font-sinhala">
+                        පාලක විසින් තරගය අරඹන තෙක් රැඳී සිටින්න...
+                      </p>
+                    </div>
+                    <span className="bg-[#6B8E4E] text-[#FFF9EE] border-2 border-[#3B261D] px-3.5 py-1.5 rounded-xl font-bold text-xs font-sinhala">
+                      {role === 'tv' ? 'TV තිරය' : 'ක්‍රීඩක දුරකථනය'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                    {players.map((p) => (
+                      <div
+                        key={p.id}
+                        className={`border-2 border-[#3B261D] rounded-2xl p-3 flex items-center gap-3 ${
+                          p.id === myPlayerId ? 'bg-[#E6B33D]/35' : 'bg-[#FBF3E4]'
+                        }`}
+                      >
+                        <CartoonAvatar avatarId={p.avatarId} size={46} />
+                        <div className="min-w-0">
+                          <p className="font-bold text-[#3B261D] truncate">{p.name}</p>
+                          {p.id === myPlayerId && (
+                            <span className="text-[11px] font-bold text-[#C85A32] font-sinhala">
+                              ඔබ
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </div>
+          )
+        ) : (
+          /* MAIN GAME SCREEN */
+          <div className={isTvMode ? 'flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden' : 'mt-2 space-y-5'}>
+            {/* Active Turn Banner */}
+            <section
+              className={`retro-card rounded-3xl flex flex-wrap items-center justify-between gap-3 shrink-0 ${
+                isTvMode ? 'px-5 py-2.5' : 'px-5 py-4'
+              }`}
+            >
+              <div className="flex items-center gap-3.5">
+                {activePlayer && (
+                  <CartoonAvatar
+                    avatarId={activePlayer.avatarId}
+                    size={isTvMode ? 52 : 60}
+                    className="shrink-0"
+                  />
+                )}
+                <div>
+                  <p className="font-bold text-[#C85A32] font-sinhala text-xs sm:text-sm">
+                    දැන් රෝදය කරකවන්නේ
+                  </p>
+                  <h1 className="font-extrabold text-[#3B261D] leading-tight text-2xl sm:text-3xl">
+                    {activePlayer?.name}
+                  </h1>
+                </div>
+              </div>
+
+              {landedSlice ? (
+                <div
+                  className={`rounded-2xl border-2 border-[#3B261D] font-sinhala font-extrabold flex items-center gap-2 ${
+                    isTvMode ? 'px-5 py-2 text-lg sm:text-2xl' : 'px-4 py-2 text-base sm:text-lg'
+                  }`}
+                  style={{
+                    backgroundColor: landedSlice.color,
+                    color: landedSlice.textColor,
+                  }}
+                >
+                  <Sparkles className={isTvMode ? 'w-6 h-6' : 'w-5 h-5'} />
+                  <span>{landedSlice.label}</span>
+                </div>
+              ) : (
+                <p
+                  className={`font-bold text-[#3B261D]/75 font-sinhala ${
+                    isTvMode ? 'text-base sm:text-xl' : 'text-sm sm:text-base'
+                  }`}
+                >
+                  {isSpinning
+                    ? 'රෝදය කැරකෙමින් පවතී...'
+                    : canSpinWheel
+                    ? 'රෝදය කරකවන්න SPIN ඔබන්න!'
+                    : `${activePlayer?.name ?? ''} රෝදය කරකවන තෙක් රැඳී සිටින්න...`}
+                </p>
+              )}
+            </section>
+
+            {/* 2-Column Game Stage: Wheel + Live Leaderboard */}
+            <div
+              className={`grid grid-cols-1 ${
+                isTvMode
+                  ? 'flex-1 min-h-0 lg:grid-cols-[1.1fr_0.9fr] gap-4 items-stretch overflow-hidden'
+                  : 'lg:grid-cols-[1.15fr_0.85fr] gap-6 items-start'
+              }`}
+            >
+              {/* Wheel Stage */}
+              <section
+                className={`retro-card rounded-3xl flex flex-col items-center justify-center ${
+                  isTvMode ? 'p-3 sm:p-4 h-full min-h-0 overflow-hidden' : 'p-5 sm:p-8'
+                }`}
+              >
+                <SpinningWheel
+                  isSpinning={isSpinning}
+                  disabled={activeModal !== null}
+                  canSpin={canSpinWheel}
+                  tvMode={isTvMode}
+                  remoteSpin={spinState}
+                  onSpinStart={handleSpinStart}
+                  onSpinEnd={handleSpinEnd}
+                />
+              </section>
+
+              {/* Live Scoreboard / Leaderboard */}
+              <aside
+                className={`retro-card rounded-3xl ${
+                  isTvMode ? 'p-4 sm:p-5 h-full min-h-0 flex flex-col overflow-hidden' : 'p-5 sm:p-6'
+                }`}
+              >
+                <div className={`flex items-center justify-between gap-2 border-b-2 border-[#3B261D]/15 shrink-0 ${isTvMode ? 'pb-2.5' : 'pb-3.5'}`}>
+                  <div className="flex items-center gap-2.5">
+                    <Trophy className={`${isTvMode ? 'w-7 h-7' : 'w-6 h-6'} text-[#C85A32]`} />
+                    <h2
+                      className={`font-extrabold text-[#3B261D] font-sinhala ${
+                        isTvMode ? 'text-xl sm:text-2xl' : 'text-xl'
+                      }`}
+                    >
+                      ලකුණු පුවරුව
+                    </h2>
+                  </div>
+                  <span
+                    className={`font-bold text-[#3B261D]/70 font-sinhala ${
+                      isTvMode ? 'text-xs sm:text-sm' : 'text-xs'
+                    }`}
+                  >
+                    සජීවී ශ්‍රේණිගත කිරීම
+                  </span>
+                </div>
+
+                <div
+                  className={
+                    isTvMode
+                      ? players.length > 4
+                        ? 'mt-3 flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 gap-2.5 content-center overflow-hidden'
+                        : 'mt-3 flex-1 min-h-0 flex flex-col justify-center gap-2.5 overflow-hidden'
+                      : 'mt-4 space-y-2.5'
+                  }
+                >
+                  {sortedLeaderboard.map((player, rankIdx) => {
+                    const isTurn = activePlayer && player.id === activePlayer.id;
+                    const isNegative = player.score < 0;
+                    const compactTvGrid = isTvMode && players.length > 4;
+
+                    return (
+                      <div
+                        key={player.id}
+                        className={`rounded-2xl border-2 border-[#3B261D] flex items-center justify-between gap-2.5 transition-colors ${
+                          compactTvGrid
+                            ? 'px-3 py-2'
+                            : isTvMode
+                            ? 'px-4 py-2.5'
+                            : 'px-3.5 py-2.5'
+                        } ${isTurn ? 'bg-[#E6B33D]/35' : 'bg-[#FBF3E4]'}`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className={`shrink-0 rounded-xl bg-[#3B261D] text-[#FFF9EE] font-display font-bold flex items-center justify-center tabular-nums ${
+                              compactTvGrid
+                                ? 'w-7 h-7 text-sm'
+                                : isTvMode
+                                ? 'w-8 h-8 text-base'
+                                : 'w-7 h-7 text-sm'
+                            }`}
+                          >
+                            {rankIdx + 1}
+                          </span>
+                          <CartoonAvatar
+                            avatarId={player.avatarId}
+                            size={compactTvGrid ? 38 : isTvMode ? 48 : 44}
+                            className="shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p
+                              className={`font-bold text-[#3B261D] truncate ${
+                                compactTvGrid
+                                  ? 'text-base sm:text-lg'
+                                  : isTvMode
+                                  ? 'text-lg sm:text-2xl'
+                                  : 'text-base'
+                              }`}
+                            >
+                              {player.name}
+                            </p>
+                            {isTurn && (
+                              <p className="font-bold text-[#C85A32] font-sinhala text-xs">
+                                දැන් වාරය
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        <div
+                          className={`font-display font-bold tabular-nums rounded-xl border-2 border-[#3B261D] ${
+                            compactTvGrid
+                              ? 'text-xl sm:text-2xl px-2.5 py-0.5'
+                              : isTvMode
+                              ? 'text-2xl sm:text-3xl px-3.5 py-1'
+                              : 'text-xl sm:text-2xl px-3 py-1'
+                          } ${
+                            isNegative
+                              ? 'bg-[#C85A32] text-[#FFF9EE]'
+                              : player.score > 0
+                              ? 'bg-[#6B8E4E] text-[#FFF9EE]'
+                              : 'bg-[#FFF9EE] text-[#3B261D]'
+                          }`}
+                        >
+                          {player.score}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Turn Order Reminder */}
+                <div className={`border-t-2 border-[#3B261D]/15 shrink-0 ${isTvMode ? 'mt-2.5 pt-2.5' : 'mt-5 pt-4'}`}>
+                  <p className="font-bold text-[#3B261D]/70 font-sinhala mb-1.5 text-xs">
+                    ඊළඟ වාර පිළිවෙළ
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {players.map((p, idx) => {
+                      const active = idx === safeTurnIndex;
+                      return (
+                        <div
+                          key={p.id}
+                          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl border-2 border-[#3B261D] font-bold ${
+                            isTvMode ? 'text-sm' : 'text-xs'
+                          } ${
+                            active
+                              ? 'bg-[#C85A32] text-[#FFF9EE]'
+                              : 'bg-[#FFF9EE] text-[#3B261D]'
+                          }`}
+                        >
+                          <span className="tabular-nums">{idx + 1}.</span>
+                          <span className="truncate max-w-[110px]">{p.name}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* LIVE ROOM MODAL */}
+      <LiveRoomModal
+        isOpen={showLiveRoomModal}
+        tvMode={isTvMode}
+        role={role}
+        roomCode={roomCode}
+        players={players}
+        myPlayerId={myPlayerId}
+        allowPlayerDeviceActions={allowPlayerDeviceActions}
+        initialJoinCode={liveRoomInitialCode}
+        initialTab={liveRoomInitialTab}
+        isBusy={liveRoomBusy}
+        errorMessage={liveRoomError}
+        onClose={() => setShowLiveRoomModal(false)}
+        onHostRoom={handleHostRoom}
+        onJoinAsPlayer={handleJoinAsPlayer}
+        onJoinAsTv={handleJoinAsTv}
+        onToggleAllowPlayerActions={handleToggleAllowPlayerActions}
+        onLeaveRoom={handleLeaveRoom}
+      />
+
+      {/* QUICK INFO MODAL */}
+      <QuickInfoModal
+        isOpen={showQuickInfo}
+        tvMode={isTvMode}
+        onClose={() => setShowQuickInfo(false)}
+        onDemoDuel={handleStartDemoDuel}
+      />
+
+      {/* SIDE PLAYER SETUP DRAWER */}
+      <PlayerDrawerModal
+        isOpen={showPlayerDrawer}
+        players={players}
+        errorMessage={lobbyError}
+        onClose={() => setShowPlayerDrawer(false)}
+        onAddPlayer={handleAddPlayer}
+        onRemovePlayer={handleRemovePlayer}
+        onUpdateName={handleUpdatePlayerName}
+        onUpdateAvatar={handleUpdatePlayerAvatar}
+        onStartGame={handleStartGame}
+      />
+
+      {/* ACTIVE GAME MODALS */}
+      {activeModal?.type === 'trivia' && (
+        <TriviaModal
+          state={activeModal}
+          players={players}
+          tvMode={isTvMode}
+          isModerator={isModerator}
+          canPlayerInteract={canPlayerInteract}
+          myPlayerId={myPlayerId}
+          onSelectOption={handleTriviaSelectOption}
+          onPass={handleTriviaPass}
+          onPickStealer={handleTriviaPickStealer}
+          onNobodyKnows={handleTriviaNobodyKnows}
+          onTick={handleTriviaTick}
+          onComplete={handleCompleteTurn}
+        />
+      )}
+
+      {activeModal?.type === 'duel' && (
+        <DuelModal
+          state={activeModal}
+          players={players}
+          tvMode={isTvMode}
+          isModerator={isModerator}
+          canPlayerInteract={canPlayerInteract}
+          myPlayerId={myPlayerId}
+          onPickOpponent={(id) => dispatchDuelAction({ kind: 'pickOpponent', id })}
+          onRaiseBid={(increment) => dispatchDuelAction({ kind: 'raiseBid', increment })}
+          onCallBluff={() => dispatchDuelAction({ kind: 'callBluff' })}
+          onToggleTimer={(running) => dispatchDuelAction({ kind: 'toggleTimer', running })}
+          onTick={() => dispatchDuelAction({ kind: 'tick' })}
+          onAdjustCount={(delta) => dispatchDuelAction({ kind: 'adjustCount', delta })}
+          onFailChallenge={() => dispatchDuelAction({ kind: 'failChallenge' })}
+          onComplete={handleCompleteTurn}
+        />
+      )}
+
+      {activeModal?.type === 'dice' && (
+        <DiceDuelModal
+          state={activeModal}
+          players={players}
+          tvMode={isTvMode}
+          isModerator={isModerator}
+          canPlayerInteract={canPlayerInteract}
+          myPlayerId={myPlayerId}
+          onPickOpponent={handleDicePickOpponent}
+          onPickMode={handleDicePickMode}
+          onStartRoll={handleDiceStartRoll}
+          onCommitRoll={handleDiceCommitRoll}
+          onRerollTie={handleDiceRerollTie}
+          onComplete={handleCompleteTurn}
+        />
+      )}
+
+      {activeModal?.type === 'ask' && (
+        <AhapanBalannaModal
+          state={activeModal}
+          players={players}
+          tvMode={isTvMode}
+          isModerator={isModerator}
+          canPlayerInteract={canPlayerInteract}
+          myPlayerId={myPlayerId}
+          onPickOpponent={handleAskPickOpponent}
+          onToggleTimer={handleAskToggleTimer}
+          onTick={handleAskTick}
+          onJudge={handleAskJudge}
+          onComplete={handleCompleteTurn}
+        />
+      )}
+
+      {/* INDEPENDENT LOCAL DEMO DUEL OVERLAY */}
+      {demoDuelState && (
+        <DuelModal
+          state={demoDuelState}
+          players={players}
+          tvMode={isTvMode}
+          isModerator={true}
+          canPlayerInteract={true}
+          myPlayerId={null}
+          onPickOpponent={(id) => dispatchDuelAction({ kind: 'pickOpponent', id }, true)}
+          onRaiseBid={(increment) => dispatchDuelAction({ kind: 'raiseBid', increment }, true)}
+          onCallBluff={() => dispatchDuelAction({ kind: 'callBluff' }, true)}
+          onToggleTimer={(running) => dispatchDuelAction({ kind: 'toggleTimer', running }, true)}
+          onTick={() => dispatchDuelAction({ kind: 'tick' }, true)}
+          onAdjustCount={(delta) => dispatchDuelAction({ kind: 'adjustCount', delta }, true)}
+          onFailChallenge={() => dispatchDuelAction({ kind: 'failChallenge' }, true)}
+          onComplete={() => setDemoDuelState(null)}
+        />
+      )}
+    </div>
+  );
+}

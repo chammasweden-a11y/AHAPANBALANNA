@@ -1,0 +1,157 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-cream: #fbf3e4;
+    --card-cream: #fff9ee;
+    --ink-brown: #3b261d;
+    --terracotta: #c85a32;
+    --mustard: #e6b33d;
+    --teal: #3e8e8c;
+    --coral: #e07a5f;
+    --olive: #6b8e4e;
+    --indigo: #4a588a;
+  }
+
+  html,
+  body {
+    background-color: #fbf3e4;
+    color: #3b261d;
+    font-family: "Fredoka", "Noto Sans Sinhala", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+}
+
+.font-display {
+  font-family: "Fredoka", "Noto Sans Sinhala", sans-serif;
+}
+
+.font-sinhala {
+  font-family: "Noto Sans Sinhala", "Fredoka", sans-serif;
+}
+
+.retro-card {
+  background-color: #fff9ee;
+  border: 3px solid #3b261d;
+  box-shadow: 0 6px 0 #3b261d, 0 12px 24px rgba(59, 38, 29, 0.12);
+}
+
+.retro-card-sm {
+  background-color: #fff9ee;
+  border: 2.5px solid #3b261d;
+  box-shadow: 0 4px 0 #3b261d;
+}
+
+.retro-btn {
+  border: 3px solid #3b261d;
+  box-shadow: 0 4px 0 #3b261d;
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
+}
+
+.retro-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 #3b261d;
+}
+
+.retro-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #3b261d;
+}
+
+.retro-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.veranda-pattern {
+  background-color: #fbf3e4;
+  background-image:
+    radial-gradient(circle at 20% 15%, rgba(230, 179, 61, 0.18) 0%, transparent 45%),
+    radial-gradient(circle at 82% 20%, rgba(62, 142, 140, 0.12) 0%, transparent 40%),
+    radial-gradient(circle at 50% 90%, rgba(200, 90, 50, 0.12) 0%, transparent 50%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(59, 38, 29, 0.025) 0px,
+      rgba(59, 38, 29, 0.025) 2px,
+      transparent 2px,
+      transparent 18px
+    );
+}
+
+@keyframes dice-tumble {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  25% {
+    transform: rotate(-14deg) scale(1.08) translateY(-4px);
+  }
+  50% {
+    transform: rotate(16deg) scale(0.96) translateY(2px);
+  }
+  75% {
+    transform: rotate(-10deg) scale(1.06) translateY(-3px);
+  }
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+.animate-dice-tumble {
+  animation: dice-tumble 0.28s ease-in-out infinite;
+}
+
+@keyframes timer-urgent {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+
+.animate-timer-urgent {
+  animation: timer-urgent 0.65s ease-in-out infinite;
+}
+
+@keyframes cartoon-float {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(2deg);
+  }
+}
+
+@keyframes cartoon-sway {
+  0%,
+  100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(2.5deg);
+  }
+}
+
+.animate-cartoon-float {
+  animation: cartoon-float 4.5s ease-in-out infinite;
+}
+
+.animate-cartoon-sway {
+  animation: cartoon-sway 5.5s ease-in-out infinite;
+  transform-origin: bottom center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-dice-tumble,
+  .animate-timer-urgent,
+  .animate-cartoon-float,
+  .animate-cartoon-sway {
+    animation: none;
+  }
+  .retro-btn {
+    transition: none;
+  }
+}
