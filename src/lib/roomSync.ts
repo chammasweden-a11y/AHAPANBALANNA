@@ -69,21 +69,32 @@ export interface SyncedDiceState {
   winnerId: string | null;
 }
 
-export interface SyncedAskState {
-  type: 'ask';
+export interface SyncedLinesState {
+  type: 'lines';
   activePlayerId: string;
-  step: 'PICK_OPPONENT' | 'ASKING' | 'RESULT';
+  step: 'PICK_OPPONENT' | 'MARK_LINE' | 'GUESS_LINE' | 'RESULT';
   opponentId: string | null;
-  timeLeft: number;
-  timerRunning: boolean;
-  answeredRight: boolean;
+  markedLine: number | null;
+  guessedLine: number | null;
+}
+
+export type MuttiPotContent = 'water' | 'kewum' | 'kokis' | 'kiri_topi' | 'empty';
+
+export interface SyncedMuttiState {
+  type: 'mutti';
+  activePlayerId: string;
+  isDemo?: boolean;
+  step: 'PICK_POT' | 'RESULT';
+  pots: MuttiPotContent[];
+  selectedIndex: number | null;
 }
 
 export type SyncedModalState =
   | SyncedTriviaState
   | SyncedDuelState
   | SyncedDiceState
-  | SyncedAskState
+  | SyncedLinesState
+  | SyncedMuttiState
   | null;
 
 export interface SyncedRoomState {
@@ -92,6 +103,8 @@ export interface SyncedRoomState {
   screen: 'LOBBY' | 'GAME';
   players: Player[];
   currentTurnIndex: number;
+  roundNumber: number;
+  roundPopup: number | null;
   isSpinning: boolean;
   spinState: SpinState | null;
   landedSliceId: WheelSliceType | null;
@@ -168,10 +181,27 @@ export function normalizeRoomState(raw: Partial<SyncedRoomState> | null | undefi
         rollingWho: raw.activeModal.rollingWho ?? null,
         winnerId: raw.activeModal.winnerId ?? null,
       };
-    } else if (raw.activeModal.type === 'ask') {
+    } else if (raw.activeModal.type === 'lines') {
       activeModal = {
         ...raw.activeModal,
         opponentId: raw.activeModal.opponentId ?? null,
+        markedLine: raw.activeModal.markedLine ?? null,
+        guessedLine: raw.activeModal.guessedLine ?? null,
+      };
+    } else if (raw.activeModal.type === 'mutti') {
+      const normalizedPots: MuttiPotContent[] = Array.isArray(raw.activeModal.pots)
+        ? raw.activeModal.pots.map((p) =>
+            (p as string) === 'kevili' ? 'kewum' : p
+          )
+        : [];
+      activeModal = {
+        ...raw.activeModal,
+        isDemo: Boolean(raw.activeModal.isDemo),
+        pots: normalizedPots,
+        selectedIndex:
+          typeof raw.activeModal.selectedIndex === 'number'
+            ? raw.activeModal.selectedIndex
+            : null,
       };
     }
   }
@@ -182,6 +212,10 @@ export function normalizeRoomState(raw: Partial<SyncedRoomState> | null | undefi
     screen: raw.screen === 'GAME' ? 'GAME' : 'LOBBY',
     players: Array.isArray(raw.players) ? raw.players : [],
     currentTurnIndex: typeof raw.currentTurnIndex === 'number' ? raw.currentTurnIndex : 0,
+    roundNumber:
+      typeof raw.roundNumber === 'number' && raw.roundNumber >= 1 ? raw.roundNumber : 1,
+    roundPopup:
+      typeof raw.roundPopup === 'number' && raw.roundPopup >= 1 ? raw.roundPopup : null,
     isSpinning: Boolean(raw.isSpinning),
     spinState: raw.spinState ?? null,
     landedSliceId: raw.landedSliceId ?? null,

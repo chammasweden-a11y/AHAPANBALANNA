@@ -8,19 +8,11 @@ export interface Player {
 }
 
 export type WheelSliceType =
-  | 'ශ්‍රී ලංකාවේ නිවාඩු සහ උත්සව'
-  | 'ශ්‍රී ලංකාවේ භූගෝලය'
-  | 'ක්‍රිකට්'
-  | 'සිංහල ගීත'
-  | 'ශ්‍රී ලාංකික වෙළෙඳ නාම'
-  | 'හඬකැවූ වැඩසටහන්'
-  | 'රූපවාහිනී කාටූන්'
-  | 'සිංහල ටෙලිනාට්‍ය'
-  | 'ශ්‍රී ලාංකික චිත්‍රපට'
-  | 'ලංකාවේ ප්‍රසිද්ධ පුද්ගලයන්'
+  | 'ප්‍රශ්න! ප්‍රශ්න! ප්‍රශ්න!'
   | 'වරෙන් වලියට'
   | 'වැඩි අඩු'
-  | 'අහපන් බලන්න';
+  | 'ඉරි අල්ලන්න'
+  | 'කණා මුට්ටි';
 
 export interface WheelSlice {
   id: WheelSliceType;
@@ -28,7 +20,7 @@ export interface WheelSlice {
   shortLabel: string;
   color: string;
   textColor: string;
-  kind: 'trivia' | 'duel' | 'dice' | 'ask';
+  kind: 'trivia' | 'duel' | 'dice' | 'lines' | 'mutti';
 }
 
 export type TriviaCategory =

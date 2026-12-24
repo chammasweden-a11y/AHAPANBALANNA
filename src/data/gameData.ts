@@ -20,19 +20,11 @@ export type {
 
 export const WHEEL_SLICES: WheelSlice[] = [
   {
-    id: 'ශ්‍රී ලංකාවේ නිවාඩු සහ උත්සව',
-    label: 'ශ්‍රී ලංකාවේ නිවාඩු සහ උත්සව',
-    shortLabel: 'නිවාඩු සහ උත්සව',
+    id: 'ප්‍රශ්න! ප්‍රශ්න! ප්‍රශ්න!',
+    label: 'ප්‍රශ්න! ප්‍රශ්න! ප්‍රශ්න!',
+    shortLabel: 'ප්‍රශ්න! ප්‍රශ්න! ප්‍රශ්න!',
     color: '#C85A32', // Terracotta
     textColor: '#FFF9EE',
-    kind: 'trivia',
-  },
-  {
-    id: 'ශ්‍රී ලංකාවේ භූගෝලය',
-    label: 'ශ්‍රී ලංකාවේ භූගෝලය',
-    shortLabel: 'ලංකාවේ භූගෝලය',
-    color: '#E6B33D', // Mustard Gold
-    textColor: '#3B261D',
     kind: 'trivia',
   },
   {
@@ -44,27 +36,11 @@ export const WHEEL_SLICES: WheelSlice[] = [
     kind: 'duel',
   },
   {
-    id: 'ක්‍රිකට්',
-    label: 'ක්‍රිකට්',
-    shortLabel: 'ක්‍රිකට්',
-    color: '#3E8E8C', // Tropical Teal
-    textColor: '#FFF9EE',
-    kind: 'trivia',
-  },
-  {
-    id: 'සිංහල ගීත',
-    label: 'සිංහල ගීත',
-    shortLabel: 'සිංහල ගීත',
-    color: '#6B8E4E', // Olive Green
-    textColor: '#FFF9EE',
-    kind: 'trivia',
-  },
-  {
-    id: 'ශ්‍රී ලාංකික වෙළෙඳ නාම',
-    label: 'ශ්‍රී ලාංකික වෙළෙඳ නාම',
-    shortLabel: 'වෙළෙඳ නාම',
-    color: '#7A4E7D', // Retro Berry
-    textColor: '#FFF9EE',
+    id: 'ප්‍රශ්න! ප්‍රශ්න! ප්‍රශ්න!',
+    label: 'ප්‍රශ්න! ප්‍රශ්න! ප්‍රශ්න!',
+    shortLabel: 'ප්‍රශ්න! ප්‍රශ්න! ප්‍රශ්න!',
+    color: '#E6B33D', // Mustard Gold
+    textColor: '#3B261D',
     kind: 'trivia',
   },
   {
@@ -76,52 +52,36 @@ export const WHEEL_SLICES: WheelSlice[] = [
     kind: 'dice',
   },
   {
-    id: 'හඬකැවූ වැඩසටහන්',
-    label: 'හඬකැවූ වැඩසටහන්',
-    shortLabel: 'හඬකැවූ වැඩසටහන්',
+    id: 'ප්‍රශ්න! ප්‍රශ්න! ප්‍රශ්න!',
+    label: 'ප්‍රශ්න! ප්‍රශ්න! ප්‍රශ්න!',
+    shortLabel: 'ප්‍රශ්න! ප්‍රශ්න! ප්‍රශ්න!',
+    color: '#6B8E4E', // Olive Green
+    textColor: '#FFF9EE',
+    kind: 'trivia',
+  },
+  {
+    id: 'ඉරි අල්ලන්න',
+    label: 'ඉරි අල්ලන්න',
+    shortLabel: 'ඉරි අල්ලන්න',
+    color: '#2E6F6D', // Deep Tropical Teal
+    textColor: '#FFF9EE',
+    kind: 'lines',
+  },
+  {
+    id: 'ප්‍රශ්න! ප්‍රශ්න! ප්‍රශ්න!',
+    label: 'ප්‍රශ්න! ප්‍රශ්න! ප්‍රශ්න!',
+    shortLabel: 'ප්‍රශ්න! ප්‍රශ්න! ප්‍රශ්න!',
     color: '#4A588A', // Warm Indigo
     textColor: '#FFF9EE',
     kind: 'trivia',
   },
   {
-    id: 'රූපවාහිනී කාටූන්',
-    label: 'රූපවාහිනී කාටූන්',
-    shortLabel: 'රූපවාහිනී කාටූන්',
-    color: '#D96B27', // Warm Tangerine
+    id: 'කණා මුට්ටි',
+    label: 'කණා මුට්ටි',
+    shortLabel: 'කණා මුට්ටි',
+    color: '#2D6A9F', // Cerulean Blue
     textColor: '#FFF9EE',
-    kind: 'trivia',
-  },
-  {
-    id: 'සිංහල ටෙලිනාට්‍ය',
-    label: 'සිංහල ටෙලිනාට්‍ය',
-    shortLabel: 'සිංහල ටෙලිනාට්‍ය',
-    color: '#D48C2A', // Retro Ochre
-    textColor: '#3B261D',
-    kind: 'trivia',
-  },
-  {
-    id: 'ශ්‍රී ලාංකික චිත්‍රපට',
-    label: 'ශ්‍රී ලාංකික චිත්‍රපට',
-    shortLabel: 'සිංහල චිත්‍රපට',
-    color: '#5B6C3E', // Vintage Moss
-    textColor: '#FFF9EE',
-    kind: 'trivia',
-  },
-  {
-    id: 'අහපන් බලන්න',
-    label: 'අහපන් බලන්න',
-    shortLabel: 'අහපන් බලන්න',
-    color: '#2E6F6D', // Deep Tropical Teal
-    textColor: '#FFF9EE',
-    kind: 'ask',
-  },
-  {
-    id: 'ලංකාවේ ප්‍රසිද්ධ පුද්ගලයන්',
-    label: 'ලංකාවේ ප්‍රසිද්ධ පුද්ගලයන්',
-    shortLabel: 'ප්‍රසිද්ධ පුද්ගලයන්',
-    color: '#A64B2A', // Burnt Sienna
-    textColor: '#FFF9EE',
-    kind: 'trivia',
+    kind: 'mutti',
   },
 ];
 

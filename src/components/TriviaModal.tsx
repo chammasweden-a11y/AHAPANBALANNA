@@ -126,13 +126,15 @@ export function TriviaModal({
       >
         {/* Top Row: Category & Answering Player */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b-2 border-[#3B261D]/15">
-          <div>
-            <p className={`font-semibold text-[#C85A32] font-sinhala ${tvMode ? 'text-sm sm:text-base' : 'text-xs'}`}>
-              ප්‍රශ්න කාණ්ඩය
-            </p>
-            <h2 className={`font-bold text-[#3B261D] font-sinhala ${tvMode ? 'text-2xl sm:text-3xl' : 'text-lg sm:text-xl'}`}>
-              {question.category}
-            </h2>
+          <div className="flex items-center gap-3 bg-[#E6B33D]/35 px-4 py-2 rounded-2xl border-2 border-[#3B261D] shadow-[0_2px_0_#3B261D]">
+            <div>
+              <p className={`font-extrabold text-[#C85A32] font-sinhala ${tvMode ? 'text-xs sm:text-sm' : 'text-[11px] sm:text-xs'}`}>
+                ප්‍රශ්න කාණ්ඩය
+              </p>
+              <h2 className={`font-extrabold text-[#3B261D] font-sinhala leading-tight ${tvMode ? 'text-2xl sm:text-3xl' : 'text-lg sm:text-2xl'}`}>
+                {question.category}
+              </h2>
+            </div>
           </div>
 
           <div className="flex items-center gap-3 bg-[#FBF3E4] px-3.5 py-2 rounded-2xl border-2 border-[#3B261D]">

@@ -209,6 +209,87 @@ class SoundEngine {
       osc.stop(t + 0.055);
     });
   }
+
+  public playWaterSplash() {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // 1. Short ceramic crack
+    const crackOsc = ctx.createOscillator();
+    const crackGain = ctx.createGain();
+    crackOsc.type = 'triangle';
+    crackOsc.frequency.setValueAtTime(620, now);
+    crackOsc.frequency.exponentialRampToValueAtTime(160, now + 0.06);
+    crackGain.gain.setValueAtTime(0.24, now);
+    crackGain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+    crackOsc.connect(crackGain);
+    crackGain.connect(ctx.destination);
+    crackOsc.start(now);
+    crackOsc.stop(now + 0.08);
+
+    // 2. White noise water splash whoosh
+    const bufferSize = Math.floor(ctx.sampleRate * 0.65);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.22));
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1400, now + 0.02);
+    filter.frequency.exponentialRampToValueAtTime(550, now + 0.6);
+    filter.Q.setValueAtTime(1.2, now);
+
+    const splashGain = ctx.createGain();
+    splashGain.gain.setValueAtTime(0.001, now);
+    splashGain.gain.linearRampToValueAtTime(0.28, now + 0.05);
+    splashGain.gain.exponentialRampToValueAtTime(0.001, now + 0.64);
+
+    noise.connect(filter);
+    filter.connect(splashGain);
+    splashGain.connect(ctx.destination);
+    noise.start(now + 0.02);
+    noise.stop(now + 0.66);
+
+    // 3. Cheerful ascending splash droplets
+    [587.33, 783.99, 1046.5].forEach((freq, idx) => {
+      const start = now + 0.1 + idx * 0.075;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      g.gain.setValueAtTime(0.14, start);
+      g.gain.exponentialRampToValueAtTime(0.001, start + 0.22);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.24);
+    });
+  }
+
+  public playPotBreakEmpty() {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [320, 210].forEach((freq, i) => {
+      const t = now + i * 0.055;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(95, t + 0.08);
+      gain.gain.setValueAtTime(0.18, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.1);
+    });
+  }
 }
 
 export const sound = new SoundEngine();

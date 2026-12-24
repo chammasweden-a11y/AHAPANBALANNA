@@ -1,6 +1,6 @@
 {
   "name": "DANNE NA BAN (දන්නේ නෑ බං)",
-  "description": "Sinhala party web game featuring trivia, වරෙන් වලියට duels, වැඩි අඩු dice challenges, and අහපන් බලන්න.",
+  "description": "Sinhala party web game featuring trivia, වරෙන් වලියට duels, වැඩි අඩු, ඉරි අල්ලන්න, and කණා මුට්ටි.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

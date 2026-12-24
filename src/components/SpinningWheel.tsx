@@ -39,76 +39,35 @@ function drawSliceCartoon(
   ctx.lineJoin = 'round';
 
   switch (sliceId) {
-    case 'ශ්‍රී ලංකාවේ නිවාඩු සහ උත්සව': {
-      // Glowing Vesak Lantern (වෙසක් කූඩුව)
+    case 'ප්‍රශ්න! ප්‍රශ්න! ප්‍රශ්න!': {
+      // Comic Burst Star + Bold Question Mark
       ctx.strokeStyle = '#3B261D';
       ctx.lineWidth = 2;
 
-      // Top hanging string
-      ctx.beginPath();
-      ctx.moveTo(0, -16);
-      ctx.lineTo(0, -12);
-      ctx.stroke();
-
-      // Tassels at bottom
-      ctx.strokeStyle = '#C85A32';
-      ctx.beginPath();
-      ctx.moveTo(-4, 9);
-      ctx.lineTo(-5, 16);
-      ctx.moveTo(0, 10);
-      ctx.lineTo(0, 17);
-      ctx.moveTo(4, 9);
-      ctx.lineTo(5, 16);
-      ctx.stroke();
-
-      // Octagon lantern body
-      ctx.strokeStyle = '#3B261D';
+      // 8-point comic burst badge
       ctx.fillStyle = '#E6B33D';
       ctx.beginPath();
-      ctx.moveTo(-5, -12);
-      ctx.lineTo(5, -12);
-      ctx.lineTo(12, -4);
-      ctx.lineTo(12, 4);
-      ctx.lineTo(5, 10);
-      ctx.lineTo(-5, 10);
-      ctx.lineTo(-12, 4);
-      ctx.lineTo(-12, -4);
+      for (let i = 0; i < 16; i++) {
+        const ang = (i * Math.PI) / 8;
+        const rad = i % 2 === 0 ? 15.5 : 10.5;
+        const x = Math.cos(ang) * rad;
+        const y = Math.sin(ang) * rad;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = '#FFF9EE';
-      ctx.beginPath();
-      ctx.arc(0, -1, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      break;
-    }
-
-    case 'ශ්‍රී ලංකාවේ භූගෝලය': {
-      // Sri Lanka Island Silhouette + Compass Star
+      // Bold comic "?" mark
+      ctx.font = '900 20px "Fredoka", "Noto Sans Sinhala", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3.2;
       ctx.strokeStyle = '#3B261D';
-      ctx.lineWidth = 2;
-      ctx.fillStyle = '#6B8E4E';
-      ctx.beginPath();
-      ctx.moveTo(-1, -14);
-      ctx.bezierCurveTo(4, -12, 8, -4, 9, 4);
-      ctx.bezierCurveTo(9, 11, 4, 15, -1, 14);
-      ctx.bezierCurveTo(-7, 13, -9, 6, -7, -2);
-      ctx.bezierCurveTo(-6, -8, -4, -12, -1, -14);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Small mountain peak inside
-      ctx.fillStyle = '#E6B33D';
-      ctx.beginPath();
-      ctx.moveTo(-4, 5);
-      ctx.lineTo(0, -2);
-      ctx.lineTo(4, 5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      ctx.strokeText('?', 0, 1.5);
+      ctx.fillStyle = '#C85A32';
+      ctx.fillText('?', 0, 1.5);
       break;
     }
 
@@ -137,104 +96,6 @@ function drawSliceCartoon(
       ctx.bezierCurveTo(-3, 13, -6, 11, -6, 7);
       ctx.bezierCurveTo(-6, 3, -3, -1, 0, -6);
       ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      break;
-    }
-
-    case 'ක්‍රිකට්': {
-      // Crossed Wooden Cricket Bats & Red Leather Ball
-      ctx.strokeStyle = '#3B261D';
-      ctx.lineWidth = 2;
-
-      ctx.save();
-      ctx.rotate(-0.55);
-      ctx.fillStyle = '#E6B33D';
-      ctx.beginPath();
-      ctx.roundRect(-3.5, -2, 7, 15, 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#3E8E8C';
-      ctx.fillRect(-1.5, -12, 3, 10);
-      ctx.strokeRect(-1.5, -12, 3, 10);
-      ctx.restore();
-
-      ctx.save();
-      ctx.rotate(0.55);
-      ctx.fillStyle = '#E6B33D';
-      ctx.beginPath();
-      ctx.roundRect(-3.5, -2, 7, 15, 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#C85A32';
-      ctx.fillRect(-1.5, -12, 3, 10);
-      ctx.strokeRect(-1.5, -12, 3, 10);
-      ctx.restore();
-
-      ctx.fillStyle = '#C85A32';
-      ctx.beginPath();
-      ctx.arc(0, 6, 6.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = '#FFF9EE';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.arc(0, 6, 4.2, -0.7, 0.7);
-      ctx.stroke();
-      break;
-    }
-
-    case 'සිංහල ගීත': {
-      // Bold Comic Eighth Notes
-      ctx.strokeStyle = '#3B261D';
-      ctx.lineWidth = 2.4;
-
-      ctx.fillStyle = '#3E8E8C';
-      ctx.beginPath();
-      ctx.moveTo(-4, 7);
-      ctx.lineTo(-4, -11);
-      ctx.lineTo(10, -14);
-      ctx.lineTo(10, 4);
-      ctx.lineTo(7, 4);
-      ctx.lineTo(7, -8);
-      ctx.lineTo(-1, -6);
-      ctx.lineTo(-1, 7);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#C85A32';
-      ctx.beginPath();
-      ctx.ellipse(-5.5, 8, 5, 3.8, -0.3, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.ellipse(6.5, 5, 5, 3.8, -0.3, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      break;
-    }
-
-    case 'ශ්‍රී ලාංකික වෙළෙඳ නාම': {
-      // Shopping Bag & Price Tag Star
-      ctx.strokeStyle = '#3B261D';
-      ctx.lineWidth = 2.1;
-
-      ctx.beginPath();
-      ctx.arc(0, -7, 5, Math.PI, 0);
-      ctx.stroke();
-
-      ctx.fillStyle = '#C85A32';
-      ctx.beginPath();
-      ctx.roundRect(-11, -7, 22, 20, 3);
-      ctx.fill();
-      ctx.stroke();
-
-      // Golden brand seal inside bag
-      ctx.fillStyle = '#E6B33D';
-      ctx.beginPath();
-      ctx.arc(0, 3, 5.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       break;
@@ -278,188 +139,64 @@ function drawSliceCartoon(
       break;
     }
 
-    case 'හඬකැවූ වැඩසටහන්': {
-      // Vintage Studio Dubbing Microphone
-      ctx.strokeStyle = '#3B261D';
-      ctx.lineWidth = 2.1;
-
-      ctx.fillStyle = '#3E8E8C';
-      ctx.beginPath();
-      ctx.roundRect(-6, -14, 12, 18, 6);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(-4, -8);
-      ctx.lineTo(4, -8);
-      ctx.moveTo(-4, -4);
-      ctx.lineTo(4, -4);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(0, 0, 10, 0.15, Math.PI - 0.15);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(0, 10);
-      ctx.lineTo(0, 15);
-      ctx.moveTo(-6, 15);
-      ctx.lineTo(6, 15);
-      ctx.stroke();
-      break;
-    }
-
-    case 'රූපවාහිනී කාටූන්': {
-      // Retro CRT TV with Bunny-Ear Antennas & Cartoon Smile
-      ctx.strokeStyle = '#3B261D';
-      ctx.lineWidth = 2.1;
-      ctx.beginPath();
-      ctx.moveTo(-4, -8);
-      ctx.lineTo(-10, -16);
-      ctx.moveTo(4, -8);
-      ctx.lineTo(10, -16);
-      ctx.stroke();
-
-      ctx.fillStyle = '#C85A32';
-      ctx.beginPath();
-      ctx.roundRect(-14, -8, 28, 20, 4);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#E6B33D';
-      ctx.beginPath();
-      ctx.roundRect(-11, -5, 16, 14, 2.5);
-      ctx.fill();
-      ctx.stroke();
-
-      // Happy cartoon face on screen
-      ctx.fillStyle = '#3B261D';
-      ctx.beginPath();
-      ctx.arc(-6, 0, 1.5, 0, Math.PI * 2);
-      ctx.arc(0, 0, 1.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(-3, 3, 3, 0.1, Math.PI - 0.1);
-      ctx.stroke();
-      break;
-    }
-
-    case 'සිංහල ටෙලිනාට්‍ය': {
-      // Classic Film Clapperboard
-      ctx.strokeStyle = '#3B261D';
-      ctx.lineWidth = 2.2;
-
-      ctx.save();
-      ctx.translate(-11, -6);
-      ctx.rotate(-0.24);
-      ctx.fillStyle = '#3B261D';
-      ctx.fillRect(0, -5, 22, 5);
-      ctx.fillStyle = '#FFF9EE';
-      ctx.fillRect(3, -5, 4, 5);
-      ctx.fillRect(11, -5, 4, 5);
-      ctx.strokeRect(0, -5, 22, 5);
-      ctx.restore();
-
-      ctx.fillStyle = '#3B261D';
-      ctx.beginPath();
-      ctx.roundRect(-12, -4, 24, 17, 2.5);
-      ctx.fill();
-
-      ctx.fillStyle = '#E6B33D';
-      ctx.beginPath();
-      ctx.moveTo(-4, 0);
-      ctx.lineTo(6, 4.5);
-      ctx.lineTo(-4, 9);
-      ctx.closePath();
-      ctx.fill();
-      break;
-    }
-
-    case 'ශ්‍රී ලාංකික චිත්‍රපට': {
-      // Vintage Cinema Film Reel
-      ctx.strokeStyle = '#3B261D';
-      ctx.lineWidth = 2;
-
-      // Film strip tail
-      ctx.fillStyle = '#3B261D';
-      ctx.beginPath();
-      ctx.roundRect(1, 8, 13, 6, 1.5);
-      ctx.fill();
-
-      // Main reel wheel
-      ctx.fillStyle = '#E6B33D';
-      ctx.beginPath();
-      ctx.arc(-1, -1, 12.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Sprocket holes
-      ctx.fillStyle = '#FFF9EE';
-      for (let i = 0; i < 4; i++) {
-        const a = (i * Math.PI) / 2;
+    case 'ඉරි අල්ලන්න': {
+      // 5 Horizontal Lines with 1 Secretly Marked Line
+      const ys = [-11, -5.5, 0, 5.5, 11];
+      ys.forEach((y, idx) => {
+        const isMarked = idx === 2;
+        ctx.strokeStyle = isMarked ? '#C85A32' : '#3B261D';
+        ctx.lineWidth = isMarked ? 3.2 : 2.3;
         ctx.beginPath();
-        ctx.arc(-1 + Math.cos(a) * 6.5, -1 + Math.sin(a) * 6.5, 2.6, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(-12, y);
+        ctx.lineTo(12, y);
         ctx.stroke();
-      }
 
-      // Center hub
-      ctx.fillStyle = '#C85A32';
-      ctx.beginPath();
-      ctx.arc(-1, -1, 2.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+        if (isMarked) {
+          ctx.fillStyle = '#E6B33D';
+          ctx.strokeStyle = '#3B261D';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(0, y, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      });
       break;
     }
 
-    case 'අහපන් බලන්න': {
-      // Comic Speech Bubble with Bold Question Mark
-      ctx.strokeStyle = '#3B261D';
-      ctx.lineWidth = 2.2;
-
-      ctx.fillStyle = '#E6B33D';
-      ctx.beginPath();
-      ctx.roundRect(-14, -13, 28, 21, 7);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(-6, 8);
-      ctx.lineTo(-10, 15);
-      ctx.lineTo(1, 8);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.strokeStyle = '#C85A32';
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.arc(0, -5, 4.5, Math.PI * 0.9, Math.PI * 0.2);
-      ctx.lineTo(0, 0);
-      ctx.stroke();
-      ctx.fillStyle = '#C85A32';
-      ctx.beginPath();
-      ctx.arc(0, 4, 2, 0, Math.PI * 2);
-      ctx.fill();
-      break;
-    }
-
-    case 'ලංකාවේ ප්‍රසිද්ධ පුද්ගලයන්':
+    case 'කණා මුට්ටි':
     default: {
-      // Golden Star Medal / Trophy
+      // Hanging Clay Pot (Kanaa Mutti) on a string with blue water droplet
       ctx.strokeStyle = '#3B261D';
       ctx.lineWidth = 2.1;
 
+      // Top rope
+      ctx.beginPath();
+      ctx.moveTo(0, -16);
+      ctx.lineTo(0, -9);
+      ctx.stroke();
+
+      // Clay pot rim
       ctx.fillStyle = '#E6B33D';
       ctx.beginPath();
-      for (let i = 0; i < 10; i++) {
-        const ang = -Math.PI / 2 + (i * Math.PI) / 5;
-        const rad = i % 2 === 0 ? 14 : 6.2;
-        const x = Math.cos(ang) * rad;
-        const y = Math.sin(ang) * rad;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
+      ctx.ellipse(0, -8, 6.5, 2.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Round terracotta pot body
+      ctx.fillStyle = '#C85A32';
+      ctx.beginPath();
+      ctx.arc(0, 3, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Blue water drop splash on pot
+      ctx.fillStyle = '#38BDF8';
+      ctx.beginPath();
+      ctx.moveTo(0, -3);
+      ctx.quadraticCurveTo(5, 3, 4.5, 6.5);
+      ctx.arc(0, 6.5, 4.5, 0, Math.PI);
+      ctx.quadraticCurveTo(-5, 3, 0, -3);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
@@ -553,9 +290,9 @@ export function SpinningWheel({
     ctx.stroke();
 
     // Draw slices
-    const iconDist = wheelRadius * 0.83;
-    const iconRadius = wheelRadius * 0.096;
-    const textOuterR = wheelRadius * 0.695;
+    const iconDist = wheelRadius * 0.81;
+    const iconRadius = wheelRadius * 0.112;
+    const textOuterR = wheelRadius * 0.65;
 
     for (let i = 0; i < sliceCount; i++) {
       const slice = WHEEL_SLICES[i];
@@ -599,25 +336,29 @@ export function SpinningWheel({
 
       const fontSize =
         cssSize >= 500
-          ? 12.2
+          ? 15.0
           : cssSize >= 440
-          ? 10.8
+          ? 13.4
           : cssSize < 340
-          ? 8.0
+          ? 9.8
           : cssSize < 400
-          ? 9.2
-          : 10.2;
+          ? 11.4
+          : 12.6;
       ctx.font = `700 ${fontSize}px "Noto Sans Sinhala", "Fredoka", sans-serif`;
 
       const label = slice.shortLabel;
       const words = label.split(' ');
 
-      if (words.length >= 2 && label.length > 9) {
+      if (words.length === 3 && label.length > 16) {
+        ctx.fillText(words[0], textOuterR, -fontSize * 1.08);
+        ctx.fillText(words[1], textOuterR, 0);
+        ctx.fillText(words[2], textOuterR, fontSize * 1.08);
+      } else if (words.length >= 2 && label.length > 9) {
         const half = Math.ceil(words.length / 2);
         const line1 = words.slice(0, half).join(' ');
         const line2 = words.slice(half).join(' ');
-        ctx.fillText(line1, textOuterR, -fontSize * 0.56);
-        ctx.fillText(line2, textOuterR, fontSize * 0.56);
+        ctx.fillText(line1, textOuterR, -fontSize * 0.58);
+        ctx.fillText(line2, textOuterR, fontSize * 0.58);
       } else {
         ctx.fillText(label, textOuterR, 0);
       }

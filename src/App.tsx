@@ -26,8 +26,14 @@ import { SpinningWheel } from './components/SpinningWheel';
 import { TriviaModal } from './components/TriviaModal';
 import { DuelModal } from './components/DuelModal';
 import { DiceDuelModal } from './components/DiceDuelModal';
-import { AhapanBalannaModal } from './components/AhapanBalannaModal';
+import { IriAllannaModal } from './components/IriAllannaModal';
+import { KanaMuttiModal } from './components/KanaMuttiModal';
+import { BlueWaterSplashOverlay } from './components/BlueWaterSplashOverlay';
 import { QuickInfoModal } from './components/QuickInfoModal';
+import {
+  RoundAnnouncementModal,
+  getSinhalaRoundLabel,
+} from './components/RoundAnnouncementModal';
 import { PlayerDrawerModal } from './components/PlayerDrawerModal';
 import { LiveRoomModal } from './components/LiveRoomModal';
 import {
@@ -49,7 +55,9 @@ import {
   subscribeToRoom,
   updateRoomTransaction,
   type ClientRole,
+  type MuttiPotContent,
   type SyncedDuelState,
+  type SyncedMuttiState,
   type SyncedRoomState,
 } from './lib/roomSync';
 import { sound } from './utils/sound';
@@ -80,6 +88,8 @@ function createInitialRoomState(hostId: string): SyncedRoomState {
     screen: 'LOBBY',
     players: createInitialPlayers(),
     currentTurnIndex: 0,
+    roundNumber: 1,
+    roundPopup: null,
     isSpinning: false,
     spinState: null,
     landedSliceId: null,
@@ -93,19 +103,31 @@ function createInitialRoomState(hostId: string): SyncedRoomState {
   };
 }
 
-function pickQuestionForCategory(
-  category: TriviaCategory,
+function pickRandomTriviaQuestion(
   usedQuestionIds: string[]
 ): { question: TriviaQuestion; nextUsedQuestionIds: string[] } {
-  const categoryQuestions = TRIVIA_BANK.filter((q) => q.category === category);
-  let available = categoryQuestions.filter((q) => !usedQuestionIds.includes(q.id));
+  let available = TRIVIA_BANK.filter((q) => !usedQuestionIds.includes(q.id));
   let baseUsed = usedQuestionIds;
   if (available.length === 0) {
-    const categoryIds = new Set(categoryQuestions.map((q) => q.id));
-    baseUsed = usedQuestionIds.filter((id) => !categoryIds.has(id));
-    available = categoryQuestions;
+    baseUsed = [];
+    available = TRIVIA_BANK;
   }
-  const chosen = available[Math.floor(Math.random() * available.length)] ?? TRIVIA_BANK[0];
+
+  const byCategory = new Map<TriviaCategory, TriviaQuestion[]>();
+  for (const q of available) {
+    const list = byCategory.get(q.category);
+    if (list) {
+      list.push(q);
+    } else {
+      byCategory.set(q.category, [q]);
+    }
+  }
+
+  const categories = Array.from(byCategory.keys());
+  const chosenCategory = categories[Math.floor(Math.random() * categories.length)];
+  const pool = (chosenCategory ? byCategory.get(chosenCategory) : available) ?? available;
+  const chosen = pool[Math.floor(Math.random() * pool.length)] ?? TRIVIA_BANK[0];
+
   return {
     question: chosen,
     nextUsedQuestionIds: [...baseUsed, chosen.id],
@@ -132,6 +154,22 @@ function awardPlayerPoints(players: Player[], playerId: string, delta: number): 
   return players.map((p) => (p.id === playerId ? { ...p, score: p.score + delta } : p));
 }
 
+function createMuttiPots(): MuttiPotContent[] {
+  const pots: MuttiPotContent[] = [
+    'water',
+    'kewum',
+    'kokis',
+    'kiri_topi',
+    'empty',
+    'empty',
+  ];
+  for (let i = pots.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pots[i], pots[j]] = [pots[j], pots[i]];
+  }
+  return pots;
+}
+
 export default function App() {
   const clientId = useMemo(() => getOrCreateClientId(), []);
 
@@ -142,6 +180,7 @@ export default function App() {
   const [myPlayerId, setMyPlayerId] = useState<string | null>(null);
 
   const [demoDuelState, setDemoDuelState] = useState<SyncedDuelState | null>(null);
+  const [demoMuttiState, setDemoMuttiState] = useState<SyncedMuttiState | null>(null);
 
   const [muted, setMuted] = useState<boolean>(false);
   const [lobbyError, setLobbyError] = useState<string>('');
@@ -162,6 +201,8 @@ export default function App() {
     screen,
     players,
     currentTurnIndex,
+    roundNumber,
+    roundPopup,
     isSpinning,
     spinState,
     landedSliceId,
@@ -322,6 +363,8 @@ export default function App() {
         screen: base.screen,
         players: base.players,
         currentTurnIndex: base.currentTurnIndex,
+        roundNumber: base.roundNumber,
+        roundPopup: base.roundPopup,
         isSpinning: false,
         spinState: null,
         landedSliceId: null,
@@ -514,6 +557,8 @@ export default function App() {
         ...current,
         players: trimmed,
         currentTurnIndex: 0,
+        roundNumber: 1,
+        roundPopup: 1,
         isSpinning: false,
         spinState: null,
         landedSliceId: null,
@@ -531,6 +576,8 @@ export default function App() {
     mutateRoom((current) => ({
       ...current,
       screen: 'LOBBY',
+      roundNumber: 1,
+      roundPopup: null,
       isSpinning: false,
       spinState: null,
       landedSliceId: null,
@@ -550,14 +597,16 @@ export default function App() {
   }, []);
 
   const handleSpinStart = () => {
-    if (!canSpinWheel || isSpinning || activeModal !== null) return;
+    if (!canSpinWheel || isSpinning || activeModal !== null || roundPopup !== null) return;
     const sliceIndex = Math.floor(Math.random() * WHEEL_SLICES.length);
     const insideRatio = 0.2 + Math.random() * 0.6;
     const extraTurns = 6 + Math.floor(Math.random() * 4);
     const spinId = `sp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
     mutateRoom((current) => {
-      if (current.isSpinning || current.activeModal !== null) return null;
+      if (current.isSpinning || current.activeModal !== null || current.roundPopup !== null) {
+        return null;
+      }
       return {
         ...current,
         isSpinning: true,
@@ -605,8 +654,7 @@ export default function App() {
         if (!turnPlayer) return null;
 
         if (slice.kind === 'trivia') {
-          const { question, nextUsedQuestionIds } = pickQuestionForCategory(
-            slice.id as TriviaCategory,
+          const { question, nextUsedQuestionIds } = pickRandomTriviaQuestion(
             current.usedQuestionIds
           );
           return {
@@ -655,19 +703,33 @@ export default function App() {
           };
         }
 
-        if (slice.kind === 'ask') {
+        if (slice.kind === 'lines') {
           return {
             ...current,
             isSpinning: false,
             landedSliceId: slice.id,
             activeModal: {
-              type: 'ask',
+              type: 'lines',
               activePlayerId: turnPlayer.id,
               step: 'PICK_OPPONENT',
               opponentId: null,
-              timeLeft: 60,
-              timerRunning: false,
-              answeredRight: false,
+              markedLine: null,
+              guessedLine: null,
+            },
+          };
+        }
+
+        if (slice.kind === 'mutti') {
+          return {
+            ...current,
+            isSpinning: false,
+            landedSliceId: slice.id,
+            activeModal: {
+              type: 'mutti',
+              activePlayerId: turnPlayer.id,
+              step: 'PICK_POT',
+              pots: createMuttiPots(),
+              selectedIndex: null,
             },
           };
         }
@@ -1115,10 +1177,10 @@ export default function App() {
     });
   };
 
-  // Ahapan Balanna Handlers
-  const handleAskPickOpponent = (id: string) => {
+  // Iri Allanna Handlers
+  const handleLinesPickOpponent = (id: string) => {
     mutateRoom((current) => {
-      if (current.activeModal?.type !== 'ask' || current.activeModal.step !== 'PICK_OPPONENT') {
+      if (current.activeModal?.type !== 'lines' || current.activeModal.step !== 'PICK_OPPONENT') {
         return null;
       }
       return {
@@ -1126,64 +1188,89 @@ export default function App() {
         activeModal: {
           ...current.activeModal,
           opponentId: id,
-          timeLeft: 60,
-          timerRunning: false,
-          step: 'ASKING',
+          markedLine: null,
+          guessedLine: null,
+          step: 'MARK_LINE',
         },
       };
     });
   };
 
-  const handleAskToggleTimer = (running: boolean) => {
+  const handleLinesMark = (lineNumber: number) => {
     mutateRoom((current) => {
-      if (current.activeModal?.type !== 'ask' || current.activeModal.step !== 'ASKING') {
+      if (current.activeModal?.type !== 'lines' || current.activeModal.step !== 'MARK_LINE') {
         return null;
       }
       return {
         ...current,
         activeModal: {
           ...current.activeModal,
-          timerRunning: running,
+          markedLine: lineNumber,
+          guessedLine: null,
+          step: 'GUESS_LINE',
         },
       };
     });
   };
 
-  const handleAskTick = () => {
+  const handleLinesGuess = (lineNumber: number) => {
     mutateRoom((current) => {
-      if (
-        current.activeModal?.type !== 'ask' ||
-        current.activeModal.step !== 'ASKING' ||
-        !current.activeModal.timerRunning
-      ) {
-        return null;
-      }
-      const next = Math.max(0, current.activeModal.timeLeft - 1);
-      return {
-        ...current,
-        activeModal: {
-          ...current.activeModal,
-          timeLeft: next,
-          timerRunning: next === 0 ? false : current.activeModal.timerRunning,
-        },
-      };
-    });
-  };
-
-  const handleAskJudge = (correct: boolean) => {
-    mutateRoom((current) => {
-      if (current.activeModal?.type !== 'ask' || current.activeModal.step !== 'ASKING') {
+      if (current.activeModal?.type !== 'lines' || current.activeModal.step !== 'GUESS_LINE') {
         return null;
       }
       const m = current.activeModal;
+      const isMatch = m.markedLine !== null && m.markedLine === lineNumber;
+      let nextPlayers = awardPlayerPoints(current.players, m.activePlayerId, 1);
+      if (isMatch && m.opponentId) {
+        nextPlayers = awardPlayerPoints(nextPlayers, m.opponentId, 1);
+      }
       return {
         ...current,
-        players: correct ? awardPlayerPoints(current.players, m.activePlayerId, 1) : current.players,
-        confettiCount: correct ? current.confettiCount + 1 : current.confettiCount,
+        players: nextPlayers,
+        confettiCount: isMatch ? current.confettiCount + 1 : current.confettiCount,
         activeModal: {
           ...m,
-          timerRunning: false,
-          answeredRight: correct,
+          guessedLine: lineNumber,
+          step: 'RESULT',
+        },
+      };
+    });
+  };
+
+  // Kana Mutti Handler
+  const handleMuttiSelectPot = (potIndex: number) => {
+    mutateRoom((current) => {
+      if (current.activeModal?.type !== 'mutti' || current.activeModal.step !== 'PICK_POT') {
+        return null;
+      }
+      const m = current.activeModal;
+      const content = m.pots[potIndex];
+      if (!content) return null;
+
+      let nextPlayers = current.players;
+      let confettiDelta = 0;
+
+      if (content === 'water') {
+        nextPlayers = awardPlayerPoints(current.players, m.activePlayerId, 2);
+        confettiDelta = 1;
+      } else if (
+        content === 'kewum' ||
+        content === 'kokis' ||
+        content === 'kiri_topi'
+      ) {
+        nextPlayers = current.players.map((p) =>
+          p.id !== m.activePlayerId ? { ...p, score: p.score + 1 } : p
+        );
+        confettiDelta = 1;
+      }
+
+      return {
+        ...current,
+        players: nextPlayers,
+        confettiCount: current.confettiCount + confettiDelta,
+        activeModal: {
+          ...m,
+          selectedIndex: potIndex,
           step: 'RESULT',
         },
       };
@@ -1215,19 +1302,77 @@ export default function App() {
     });
   };
 
+  const handleStartDemoMutti = () => {
+    sound.playStealChime();
+    setShowQuickInfo(false);
+    setDemoMuttiState({
+      type: 'mutti',
+      activePlayerId: activePlayer?.id ?? 'p-1',
+      isDemo: true,
+      step: 'PICK_POT',
+      pots: createMuttiPots(),
+      selectedIndex: null,
+    });
+  };
+
+  const handleDemoMuttiSelectPot = (potIndex: number) => {
+    setDemoMuttiState((prev) => {
+      if (!prev || prev.step !== 'PICK_POT') return prev;
+      const content = prev.pots[potIndex];
+      if (!content) return prev;
+      if (content === 'water' || content === 'kewum' || content === 'kokis' || content === 'kiri_topi') {
+        setConfettiTrigger((c) => c + 1);
+      }
+      return {
+        ...prev,
+        selectedIndex: potIndex,
+        step: 'RESULT',
+      };
+    });
+  };
+
   const handleCompleteTurn = () => {
     mutateRoom((current) => {
       if (current.activeModal === null) return null;
       const len = Math.max(1, current.players.length);
+      const nextTurnIndex = (current.currentTurnIndex + 1) % len;
+      const cycleCompleted = nextTurnIndex === 0;
+      const nextRoundNumber = cycleCompleted
+        ? current.roundNumber + 1
+        : current.roundNumber;
       return {
         ...current,
         activeModal: null,
         landedSliceId: null,
         isSpinning: false,
-        currentTurnIndex: (current.currentTurnIndex + 1) % len,
+        currentTurnIndex: nextTurnIndex,
+        roundNumber: nextRoundNumber,
+        roundPopup: cycleCompleted ? nextRoundNumber : null,
       };
     });
   };
+
+  const handleDismissRoundPopup = () => {
+    sound.playClick();
+    mutateRoom((current) => {
+      if (current.roundPopup === null) return null;
+      return {
+        ...current,
+        roundPopup: null,
+      };
+    });
+  };
+
+  const activeWaterModal =
+    activeModal?.type === 'mutti'
+      ? activeModal
+      : demoMuttiState;
+
+  const isBlueWaterSplashed =
+    activeWaterModal !== null &&
+    activeWaterModal.step === 'RESULT' &&
+    activeWaterModal.selectedIndex !== null &&
+    activeWaterModal.pots[activeWaterModal.selectedIndex] === 'water';
 
   return (
     <div
@@ -1237,6 +1382,7 @@ export default function App() {
     >
       <VerandaBackdrop />
       <ConfettiOverlay trigger={confettiTrigger} />
+      <BlueWaterSplashOverlay active={isBlueWaterSplashed} />
 
       {/* Top Navigation Bar */}
       <header
@@ -1379,9 +1525,9 @@ export default function App() {
                       <p className="font-bold text-[#C85A32] font-sinhala text-xs sm:text-sm">
                         {screen === 'LOBBY'
                           ? `කාමරය · ${roomCode ?? ''}`
-                          : isMyTurn
-                          ? 'ඔබේ වාරයයි!'
-                          : 'දැන් රෝදය කරකවන්නේ'}
+                          : `${getSinhalaRoundLabel(roundNumber)} · ${
+                              isMyTurn ? 'ඔබේ වාරයයි!' : 'දැන් රෝදය කරකවන්නේ'
+                            }`}
                       </p>
                       <h1 className="font-extrabold text-[#3B261D] leading-tight text-2xl sm:text-3xl">
                         {bannerPlayer?.name}
@@ -1420,7 +1566,7 @@ export default function App() {
             <section className="retro-card rounded-3xl p-5 sm:p-8 flex flex-col items-center justify-center">
               <SpinningWheel
                 isSpinning={isSpinning}
-                disabled={screen !== 'GAME' || activeModal !== null}
+                disabled={screen !== 'GAME' || activeModal !== null || roundPopup !== null}
                 canSpin={screen === 'GAME' && canSpinWheel}
                 tvMode={false}
                 remoteSpin={spinState}
@@ -1462,9 +1608,10 @@ export default function App() {
                     </h1>
 
                     <p className="mt-3 text-base sm:text-lg font-semibold text-[#3B261D]/85 font-sinhala leading-relaxed">
-                      සිංහල සාමාන්‍ය දැනීම ප්‍රශ්න, <strong className="text-[#C85A32]">වරෙන් වලියට</strong> ලංසු සටන්,{' '}
-                      <strong className="text-[#8C4256]">වැඩි අඩු</strong> දාදු කැට අභියෝග සහ{' '}
-                      <strong className="text-[#2E6F6D]">අහපන් බලන්න</strong> සමඟ සුපිරි සිංහල සාද ක්‍රීඩාව!
+                      ක්‍රිකට්, කාටූන්, සිංහල ගීත, වෙළෙඳ නාම ඇතුළු තවත් ගොඩක් දේ ගැන මරු ප්‍රශ්න එක්ක,{' '}
+                      <strong className="text-[#C85A32]">වරෙන් වලියට</strong> ලංසු සටන්,{' '}
+                      <strong className="text-[#8C4256]">වැඩි අඩු</strong>, <strong className="text-[#2E6F6D]">ඉරි අල්ලන්න</strong> සහ{' '}
+                      <strong className="text-[#2D6A9F]">කණා මුට්ටි</strong> සමඟ සුපිරි සිංහල සාද ක්‍රීඩාව!
                     </p>
                   </div>
 
@@ -1569,19 +1716,22 @@ export default function App() {
                     </h1>
 
                     <p className="mt-3 text-base sm:text-lg font-semibold text-[#3B261D]/85 font-sinhala leading-relaxed">
-                      සිංහල සාමාන්‍ය දැනීම ප්‍රශ්න, <strong className="text-[#C85A32]">වරෙන් වලියට</strong> ලංසු සටන්,{' '}
-                      <strong className="text-[#8C4256]">වැඩි අඩු</strong> දාදු කැට අභියෝග සහ{' '}
-                      <strong className="text-[#2E6F6D]">අහපන් බලන්න</strong> සමඟ සුපිරි සිංහල සාද ක්‍රීඩාව!
+                      ක්‍රිකට්, කාටූන්, සිංහල ගීත, වෙළෙඳ නාම ඇතුළු තවත් ගොඩක් දේ ගැන මරු ප්‍රශ්න එක්ක,{' '}
+                      <strong className="text-[#C85A32]">වරෙන් වලියට</strong> ලංසු සටන්,{' '}
+                      <strong className="text-[#8C4256]">වැඩි අඩු</strong>, <strong className="text-[#2E6F6D]">ඉරි අල්ලන්න</strong> සහ{' '}
+                      <strong className="text-[#2D6A9F]">කණා මුට්ටි</strong> සමඟ සුපිරි සිංහල සාද ක්‍රීඩාව!
                     </p>
 
                     <div className="mt-4 flex flex-wrap items-center justify-center lg:justify-start gap-x-2.5 gap-y-1 text-sm font-bold text-[#3B261D]/80 font-sinhala">
-                      <span>ප්‍රශ්න වට</span>
+                      <span>ප්‍රශ්න! ප්‍රශ්න! ප්‍රශ්න!</span>
                       <span aria-hidden="true">·</span>
                       <span>වරෙන් වලියට</span>
                       <span aria-hidden="true">·</span>
                       <span>වැඩි අඩු</span>
                       <span aria-hidden="true">·</span>
-                      <span>අහපන් බලන්න</span>
+                      <span>ඉරි අල්ලන්න</span>
+                      <span aria-hidden="true">·</span>
+                      <span>කණා මුට්ටි</span>
                     </div>
                   </div>
                 </div>
@@ -1765,7 +1915,7 @@ export default function App() {
                 )}
                 <div>
                   <p className="font-bold text-[#C85A32] font-sinhala text-xs sm:text-sm">
-                    දැන් රෝදය කරකවන්නේ
+                    {getSinhalaRoundLabel(roundNumber)} · දැන් රෝදය කරකවන්නේ
                   </p>
                   <h1 className="font-extrabold text-[#3B261D] leading-tight text-2xl sm:text-3xl">
                     {activePlayer?.name}
@@ -1817,7 +1967,7 @@ export default function App() {
               >
                 <SpinningWheel
                   isSpinning={isSpinning}
-                  disabled={activeModal !== null}
+                  disabled={activeModal !== null || roundPopup !== null}
                   canSpin={canSpinWheel}
                   tvMode={isTvMode}
                   remoteSpin={spinState}
@@ -1995,6 +2145,7 @@ export default function App() {
         tvMode={isTvMode}
         onClose={() => setShowQuickInfo(false)}
         onDemoDuel={role === 'player' ? undefined : handleStartDemoDuel}
+        onDemoMutti={role === 'player' ? undefined : handleStartDemoMutti}
       />
 
       {/* SIDE PLAYER SETUP DRAWER */}
@@ -2064,18 +2215,30 @@ export default function App() {
         />
       )}
 
-      {activeModal?.type === 'ask' && (
-        <AhapanBalannaModal
+      {activeModal?.type === 'lines' && (
+        <IriAllannaModal
           state={activeModal}
           players={players}
           tvMode={isTvMode}
           isModerator={isModerator}
           canPlayerInteract={canPlayerInteract}
           myPlayerId={myPlayerId}
-          onPickOpponent={handleAskPickOpponent}
-          onToggleTimer={handleAskToggleTimer}
-          onTick={handleAskTick}
-          onJudge={handleAskJudge}
+          onPickOpponent={handleLinesPickOpponent}
+          onMarkLine={handleLinesMark}
+          onGuessLine={handleLinesGuess}
+          onComplete={handleCompleteTurn}
+        />
+      )}
+
+      {activeModal?.type === 'mutti' && (
+        <KanaMuttiModal
+          state={activeModal}
+          players={players}
+          tvMode={isTvMode}
+          isModerator={isModerator}
+          canPlayerInteract={canPlayerInteract}
+          myPlayerId={myPlayerId}
+          onSelectPot={handleMuttiSelectPot}
           onComplete={handleCompleteTurn}
         />
       )}
@@ -2097,6 +2260,32 @@ export default function App() {
           onAdjustCount={(delta) => dispatchDuelAction({ kind: 'adjustCount', delta }, true)}
           onFailChallenge={() => dispatchDuelAction({ kind: 'failChallenge' }, true)}
           onComplete={() => setDemoDuelState(null)}
+        />
+      )}
+
+      {/* INDEPENDENT LOCAL DEMO KANA MUTTI OVERLAY */}
+      {demoMuttiState && (
+        <KanaMuttiModal
+          state={demoMuttiState}
+          players={players}
+          tvMode={isTvMode}
+          isModerator={true}
+          canPlayerInteract={true}
+          myPlayerId={null}
+          onSelectPot={handleDemoMuttiSelectPot}
+          onResetDemo={handleStartDemoMutti}
+          onComplete={() => setDemoMuttiState(null)}
+        />
+      )}
+
+      {/* ROUND ANNOUNCEMENT POPUP */}
+      {screen === 'GAME' && roundPopup !== null && activeModal === null && (
+        <RoundAnnouncementModal
+          roundNumber={roundPopup}
+          nextPlayer={activePlayer}
+          tvMode={isTvMode}
+          canDismiss={canSpinWheel}
+          onDismiss={handleDismissRoundPopup}
         />
       )}
     </div>

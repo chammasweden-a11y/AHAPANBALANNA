@@ -1,4 +1,4 @@
-import { X, HelpCircle, Sparkles, Swords, Dices, MessageCircleQuestion, Tv, Hand, Play } from 'lucide-react';
+import { X, HelpCircle, Sparkles, Swords, Dices, GripHorizontal, Droplets, Tv, Hand, Play } from 'lucide-react';
 import { sound } from '../utils/sound';
 
 interface QuickInfoModalProps {
@@ -6,9 +6,10 @@ interface QuickInfoModalProps {
   tvMode?: boolean;
   onClose: () => void;
   onDemoDuel?: () => void;
+  onDemoMutti?: () => void;
 }
 
-export function QuickInfoModal({ isOpen, tvMode = false, onClose, onDemoDuel }: QuickInfoModalProps) {
+export function QuickInfoModal({ isOpen, tvMode = false, onClose, onDemoDuel, onDemoMutti }: QuickInfoModalProps) {
   if (!isOpen) return null;
 
   return (
@@ -99,17 +100,17 @@ export function QuickInfoModal({ isOpen, tvMode = false, onClose, onDemoDuel }: 
           </div>
         </div>
 
-        {/* 4 Wheel Modes Grid */}
-        <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {/* 5 Wheel Modes Grid */}
+        <div className="mt-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
           {/* Trivia */}
-          <div className="bg-[#FFF9EE] border-2 border-[#3B261D] rounded-2xl p-4 space-y-2">
+          <div className="bg-[#FFF9EE] border-2 border-[#3B261D] rounded-2xl p-3.5 space-y-1.5 sm:col-span-2 lg:col-span-1">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="w-9 h-9 rounded-xl bg-[#C85A32] text-[#FFF9EE] border-2 border-[#3B261D] flex items-center justify-center shrink-0">
                   <Sparkles className="w-5 h-5" />
                 </span>
                 <h3 className={`font-extrabold text-[#3B261D] font-sinhala ${tvMode ? 'text-xl' : 'text-base sm:text-lg'}`}>
-                  සාමාන්‍ය ප්‍රශ්න (60s)
+                  ප්‍රශ්න! ප්‍රශ්න! ප්‍රශ්න! (60s)
                 </h3>
               </div>
               <span className="font-display font-bold text-xs px-2.5 py-1 rounded-lg bg-[#6B8E4E] text-[#FFF9EE] border-2 border-[#3B261D] whitespace-nowrap">
@@ -117,7 +118,7 @@ export function QuickInfoModal({ isOpen, tvMode = false, onClose, onDemoDuel }: 
               </span>
             </div>
             <p className={`font-sinhala text-[#3B261D]/85 leading-snug ${tvMode ? 'text-base' : 'text-xs sm:text-sm'}`}>
-              හරි උත්තරයට <strong>+1</strong>. වැරදි හෝ කාලය ඉවර නම් <strong>-1</strong>. නොදන්නවා නම්{' '}
+              සියලුම කාණ්ඩ 10න් ප්‍රශ්නයක් ලැබේ! හරි උත්තරයට <strong>+1</strong>. වැරදි හෝ කාලය ඉවර නම් <strong>-1</strong>. නොදන්නවා නම්{' '}
               <span className="inline-flex items-center gap-1 font-bold text-[#3B261D] bg-[#E6B33D]/50 px-1.5 py-0.5 rounded-md">
                 <Hand className="w-3.5 h-3.5" /> දන්නේ නෑ බං
               </span>{' '}
@@ -179,24 +180,59 @@ export function QuickInfoModal({ isOpen, tvMode = false, onClose, onDemoDuel }: 
             </p>
           </div>
 
-          {/* Ahapan Balanna */}
-          <div className="bg-[#FFF9EE] border-2 border-[#3B261D] rounded-2xl p-4 space-y-2">
+          {/* Iri Allanna */}
+          <div className="bg-[#FFF9EE] border-2 border-[#3B261D] rounded-2xl p-3.5 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="w-9 h-9 rounded-xl bg-[#2E6F6D] text-[#FFF9EE] border-2 border-[#3B261D] flex items-center justify-center shrink-0">
-                  <MessageCircleQuestion className="w-5 h-5" />
+                  <GripHorizontal className="w-5 h-5" />
                 </span>
-                <h3 className={`font-extrabold text-[#3B261D] font-sinhala ${tvMode ? 'text-xl' : 'text-base sm:text-lg'}`}>
-                  අහපන් බලන්න
+                <h3 className={`font-extrabold text-[#3B261D] font-sinhala ${tvMode ? 'text-lg sm:text-xl' : 'text-base sm:text-lg'}`}>
+                  ඉරි අල්ලන්න
                 </h3>
               </div>
               <span className="font-display font-bold text-xs px-2.5 py-1 rounded-lg bg-[#6B8E4E] text-[#FFF9EE] border-2 border-[#3B261D] whitespace-nowrap">
                 +1 PT
               </span>
             </div>
-            <p className={`font-sinhala text-[#3B261D]/85 leading-snug ${tvMode ? 'text-base' : 'text-xs sm:text-sm'}`}>
-              ප්‍රතිවාදියෙක් තෝරන්න — ඔහු/ඇය කටින් අහන ඕනෑම ප්‍රශ්නයකට හරියට උත්තර දුන්නොත් <strong>+1</strong> ලකුණක්!
+            <p className={`font-sinhala text-[#3B261D]/85 leading-snug ${tvMode ? 'text-sm sm:text-base' : 'text-xs sm:text-sm'}`}>
+              ප්‍රතිවාදියෙක් තෝරා ඉරි 5න් 1ක් ලකුණු කරන්න. ප්‍රතිවාදියා එය හරියටම අනුමාන කළොත්{' '}
+              <strong>දෙදෙනාටම +1</strong>, නැත්නම් ලකුණු කළ කෙනාට <strong>+1</strong> (ලකුණු අඩු නොවේ)!
             </p>
+          </div>
+
+          {/* Kana Mutti */}
+          <div className="bg-[#FFF9EE] border-2 border-[#3B261D] rounded-2xl p-3.5 space-y-1.5 sm:col-span-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="w-9 h-9 rounded-xl bg-[#2D6A9F] text-[#FFF9EE] border-2 border-[#3B261D] flex items-center justify-center shrink-0">
+                  <Droplets className="w-5 h-5" />
+                </span>
+                <h3 className={`font-extrabold text-[#3B261D] font-sinhala ${tvMode ? 'text-lg sm:text-xl' : 'text-base sm:text-lg'}`}>
+                  කණා මුට්ටි
+                </h3>
+              </div>
+              <span className="font-display font-bold text-xs px-2.5 py-1 rounded-lg bg-[#2D6A9F] text-[#FFF9EE] border-2 border-[#3B261D] whitespace-nowrap">
+                +2 PTS
+              </span>
+            </div>
+            <p className={`font-sinhala text-[#3B261D]/85 leading-snug ${tvMode ? 'text-sm sm:text-base' : 'text-xs sm:text-sm'}`}>
+              කඹයේ එල්ලෙන මුට්ටි 6න් <strong>නිල් වතුර</strong> මුට්ටිය තෝරාගත්තොත් ඔබට <strong>+2</strong> (සහ සියලු තිර නිල් වතුරෙන් තෙමේ!).{' '}
+              <strong>කැවුම්, කොකිස් හෝ කිරි ටොපි</strong> මුට්ටියක් නම් ඔබ හැර අනෙක් සැමට <strong>+1</strong> බැගින් හිමිවේ!
+            </p>
+            {onDemoMutti && (
+              <button
+                type="button"
+                onClick={() => {
+                  sound.playClick();
+                  onDemoMutti();
+                }}
+                className="retro-btn mt-1 bg-[#2D6A9F] hover:bg-[#245682] text-[#FFF9EE] px-3 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5 fill-current" />
+                <span className="font-sinhala">කණා මුට්ටි Demo බලන්න</span>
+              </button>
+            )}
           </div>
         </div>
 
