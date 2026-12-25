@@ -14,6 +14,7 @@ import {
   Users,
   Radio,
   LogOut,
+  Music,
 } from 'lucide-react';
 import {
   AVATAR_OPTIONS,
@@ -21,6 +22,7 @@ import {
   VerandaBackdrop,
   type AvatarId,
 } from './components/CartoonAvatars';
+import { BackgroundMusic } from './components/BackgroundMusic';
 import { ConfettiOverlay } from './components/ConfettiOverlay';
 import { SpinningWheel } from './components/SpinningWheel';
 import { TriviaModal } from './components/TriviaModal';
@@ -183,6 +185,7 @@ export default function App() {
   const [demoMuttiState, setDemoMuttiState] = useState<SyncedMuttiState | null>(null);
 
   const [muted, setMuted] = useState<boolean>(false);
+  const [musicEnabled, setMusicEnabled] = useState<boolean>(true);
   const [lobbyError, setLobbyError] = useState<string>('');
   const [isTvMode, setIsTvMode] = useState<boolean>(false);
   const [showQuickInfo, setShowQuickInfo] = useState<boolean>(false);
@@ -466,6 +469,16 @@ export default function App() {
     setMuted(next);
     sound.setMuted(next);
     if (!next) sound.playClick();
+  };
+
+  const toggleMusic = () => {
+    const next = !musicEnabled;
+    setMusicEnabled(next);
+    if (next && muted) {
+      setMuted(false);
+      sound.setMuted(false);
+    }
+    sound.playClick();
   };
 
   const toggleTvMode = () => {
@@ -1381,6 +1394,17 @@ export default function App() {
       }`}
     >
       <VerandaBackdrop />
+      <BackgroundMusic
+        enabled={musicEnabled && role !== 'player' && screen === 'LOBBY'}
+        muted={muted}
+        ducked={
+          showQuickInfo ||
+          showLiveRoomModal ||
+          showPlayerDrawer ||
+          demoDuelState !== null ||
+          demoMuttiState !== null
+        }
+      />
       <ConfettiOverlay trigger={confettiTrigger} />
       <BlueWaterSplashOverlay active={isBlueWaterSplashed} />
 
@@ -1453,6 +1477,29 @@ export default function App() {
             >
               {isTvMode ? <Monitor className="w-4 h-4" /> : <Tv className="w-4 h-4 text-[#3E8E8C]" />}
               <span className="font-display">{isTvMode ? 'Exit TV' : 'TV View'}</span>
+            </button>
+          )}
+
+          {role !== 'player' && screen === 'LOBBY' && (
+            <button
+              type="button"
+              onClick={toggleMusic}
+              aria-pressed={musicEnabled && !muted}
+              aria-label={musicEnabled ? 'පසුබිම් සංගීතය නවත්වන්න' : 'පසුබිම් සංගීතය වාදනය කරන්න'}
+              className={`retro-btn px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                musicEnabled && !muted
+                  ? 'bg-[#E6B33D]/45 hover:bg-[#E6B33D]/65 text-[#3B261D]'
+                  : 'bg-[#FFF9EE] hover:bg-[#E6B33D]/30 text-[#3B261D]'
+              }`}
+            >
+              <Music
+                className={`w-4 h-4 ${
+                  musicEnabled && !muted ? 'text-[#C85A32]' : 'text-[#3B261D]/45'
+                }`}
+              />
+              <span className="font-display">
+                {musicEnabled && !muted ? 'Music On' : 'Music Off'}
+              </span>
             </button>
           )}
 
