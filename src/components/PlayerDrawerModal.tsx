@@ -39,7 +39,7 @@ export function PlayerDrawerModal({
       <div className="flex-1" onClick={onClose} aria-hidden="true" />
 
       {/* Right Side Slide-over Drawer */}
-      <aside className="w-full max-w-lg h-full bg-[#FFF9EE] border-l-[4px] border-[#3B261D] shadow-2xl p-5 sm:p-6 flex flex-col">
+      <aside className="w-full max-w-lg bg-[#FFF9EE] h-full border-l-[4px] border-[#3B261D] shadow-2xl p-5 sm:p-6 flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between gap-3 pb-4 border-b-2 border-[#3B261D]/15 shrink-0">
           <div className="flex items-center gap-2.5">

@@ -45,7 +45,7 @@ export function CartoonAvatar({ avatarId, size = 64, className = '' }: CartoonAv
     return (
       <div
         style={{ width: size, height: size }}
-        className={`rounded-full border-[3px] border-[#3B261D] bg-[#E6B33D] text-[#3B261D] flex items-center justify-center font-sinhala font-bold text-sm shrink-0 ${className}`}
+        className={`rounded-full border-[3px] border-[#3B261D] bg-[#E6B33D] flex items-center justify-center font-sinhala font-bold text-[#3B261D] text-sm shrink-0 ${className}`}
       >
         {option.label.slice(0, 2)}
       </div>
@@ -73,7 +73,7 @@ export function VerandaBackdrop() {
 
   return (
     <div className="pointer-events-none fixed inset-0 overflow-hidden z-0" aria-hidden="true">
-      {/* Full-bleed User-Provided Sri Lankan Veranda Cartoon Backdrop on ALL Pages */}
+      {/* Full-bleed Sri Lankan Veranda Cartoon Backdrop on ALL Pages */}
       {!bgFailed && (
         <img
           src="/assets/veranda_scene.png"
@@ -84,14 +84,14 @@ export function VerandaBackdrop() {
         />
       )}
 
-      {/* Soft warm cream atmospheric veil so foreground UI cards pop crisply */}
+      {/* Soft cream atmospheric veil so cards & typography pop cleanly */}
       <div className="absolute inset-0 bg-gradient-to-b from-[#FBF3E4]/35 via-[#FBF3E4]/25 to-[#FBF3E4]/45" />
 
-      {/* Top Terracotta Roof Eaves Scallop */}
+      {/* Top Roof Eaves Scallop */}
       <svg
-        viewBox="0 0 1440 72"
+        viewBox="0 0 1440 84"
         preserveAspectRatio="none"
-        className="w-full h-9 sm:h-12 opacity-95 relative z-10"
+        className="w-full h-10 sm:h-14 opacity-95 relative z-10"
       >
         <defs>
           <pattern id="roof-tiles" width="60" height="72" patternUnits="userSpaceOnUse">
@@ -104,7 +104,7 @@ export function VerandaBackdrop() {
         <rect width="1440" height="72" fill="url(#roof-tiles)" />
       </svg>
 
-      {/* Top-Right Floating Village Kite (සරුංගලේ) & Birds */}
+      {/* Top-Right Floating Kite */}
       <svg
         viewBox="0 0 210 170"
         className="absolute top-12 sm:top-16 right-2 sm:right-8 w-28 sm:w-40 opacity-85 animate-cartoon-float"
@@ -122,26 +122,30 @@ export function VerandaBackdrop() {
       </svg>
 
       {/* Bottom-Left Character Corner Peek (Kapila) */}
-      <div className="hidden xl:block fixed bottom-3 left-4 w-24 h-28 rounded-2xl overflow-hidden border-[3px] border-[#3B261D] shadow-[0_4px_0_#3B261D] -rotate-6 opacity-95 animate-cartoon-float bg-[#FAF0DC]">
-        <img
-          src="/assets/characters/07_kapila.png"
-          alt="කපිල"
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-top scale-105"
-        />
+      <div className="hidden xl:block fixed bottom-3 left-4 -rotate-6 opacity-95 animate-cartoon-float">
+        <div className="w-24 h-28 rounded-2xl overflow-hidden border-[3px] border-[#3B261D] bg-[#FAF0DC] shadow-[0_4px_0_#3B261D]">
+          <img
+            src="/assets/characters/07_kapila.png"
+            alt="කපිල"
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover object-top scale-105"
+          />
+        </div>
       </div>
 
       {/* Bottom-Right Character Corner Peek (Malkanthi) */}
       <div
-        className="hidden xl:block fixed bottom-3 right-4 w-24 h-28 rounded-2xl overflow-hidden border-[3px] border-[#3B261D] shadow-[0_4px_0_#3B261D] rotate-6 opacity-95 animate-cartoon-float bg-[#FAF0DC]"
+        className="hidden xl:block fixed bottom-3 right-4 rotate-6 opacity-95 animate-cartoon-float"
         style={{ animationDelay: '1.2s' }}
       >
-        <img
-          src="/assets/characters/10_malkanthi.png"
-          alt="මල්කාන්ති"
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-top scale-105"
-        />
+        <div className="w-24 h-28 rounded-2xl overflow-hidden border-[3px] border-[#3B261D] bg-[#FAF0DC] shadow-[0_4px_0_#3B261D]">
+          <img
+            src="/assets/characters/10_malkanthi.png"
+            alt="මල්කාන්ති"
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover object-top scale-105"
+          />
+        </div>
       </div>
     </div>
   );

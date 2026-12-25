@@ -1420,7 +1420,7 @@ export default function App() {
               isTvMode ? 'text-xl sm:text-3xl' : 'text-lg sm:text-2xl'
             }`}
           >
-            DANNE NA BAN <span className="font-sinhala text-[#C85A32]">(දන්නේ නෑ බං)</span>
+            DANNE NA BAN <span className="text-[#C85A32] font-sinhala">(දන්නේ නෑ බං)</span>
           </span>
         </div>
 
@@ -1589,10 +1589,7 @@ export default function App() {
                   ) : landedSlice ? (
                     <div
                       className="rounded-2xl border-2 border-[#3B261D] font-sinhala font-extrabold flex items-center gap-2 px-4 py-2 text-base sm:text-lg"
-                      style={{
-                        backgroundColor: landedSlice.color,
-                        color: landedSlice.textColor,
-                      }}
+                      style={{ backgroundColor: landedSlice.color, color: landedSlice.textColor }}
                     >
                       <Sparkles className="w-5 h-5" />
                       <span>{landedSlice.label}</span>
@@ -1640,7 +1637,7 @@ export default function App() {
                 {/* Right Column: Giant Title, Compact Player Chips + Side Popup Trigger, Start CTA */}
                 <div className="flex flex-col justify-between min-h-0 gap-4 py-1">
                   <div className="text-center lg:text-left">
-                    <div className="flex justify-center lg:justify-start items-center gap-2 mb-3">
+                    <div className="flex justify-center lg:justify-start items-center gap-2.5 mb-3">
                       <CartoonAvatar avatarId="01-sunil" size={48} />
                       <CartoonAvatar avatarId="02-ruwani" size={48} />
                       <CartoonAvatar avatarId="03-kasun" size={48} />
@@ -1649,7 +1646,7 @@ export default function App() {
 
                     <h1 className="font-display text-4xl sm:text-5xl xl:text-6xl font-bold text-[#3B261D] tracking-tight leading-none">
                       DANNE NA BAN
-                      <span className="block font-sinhala text-3xl sm:text-4xl xl:text-5xl text-[#C85A32] mt-2">
+                      <span className="block text-[#C85A32] font-sinhala text-3xl sm:text-4xl xl:text-5xl mt-2">
                         දන්නේ නෑ බං
                       </span>
                     </h1>
@@ -1748,7 +1745,7 @@ export default function App() {
                   </div>
 
                   <div className="flex flex-col justify-center text-center lg:text-left">
-                    <div className="flex justify-center lg:justify-start items-center gap-2.5 mb-3">
+                    <div className="flex justify-center lg:justify-start items-center gap-3 mb-3">
                       <CartoonAvatar avatarId="01-sunil" size={52} />
                       <CartoonAvatar avatarId="02-ruwani" size={52} />
                       <CartoonAvatar avatarId="03-kasun" size={52} />
@@ -1757,7 +1754,7 @@ export default function App() {
 
                     <h1 className="font-display text-3xl sm:text-5xl font-bold text-[#3B261D] tracking-tight text-balance">
                       DANNE NA BAN
-                      <span className="block font-sinhala text-2xl sm:text-4xl text-[#C85A32] mt-1">
+                      <span className="block text-[#C85A32] font-sinhala text-2xl sm:text-4xl mt-1">
                         දන්නේ නෑ බං
                       </span>
                     </h1>
@@ -1975,10 +1972,7 @@ export default function App() {
                   className={`rounded-2xl border-2 border-[#3B261D] font-sinhala font-extrabold flex items-center gap-2 ${
                     isTvMode ? 'px-5 py-2 text-lg sm:text-2xl' : 'px-4 py-2 text-base sm:text-lg'
                   }`}
-                  style={{
-                    backgroundColor: landedSlice.color,
-                    color: landedSlice.textColor,
-                  }}
+                  style={{ backgroundColor: landedSlice.color, color: landedSlice.textColor }}
                 >
                   <Sparkles className={isTvMode ? 'w-6 h-6' : 'w-5 h-5'} />
                   <span>{landedSlice.label}</span>

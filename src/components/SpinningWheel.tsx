@@ -252,13 +252,13 @@ export function SpinningWheel({
 
     ctx.clearRect(0, 0, cssSize, cssSize);
 
-    // Drop shadow under wooden rim
+    // Drop shadow under rim
     ctx.beginPath();
     ctx.arc(cx, cy + 6, outerRadius + 2, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(59, 38, 29, 0.3)';
     ctx.fill();
 
-    // Warm Wooden Outer Rim
+    // Outer wooden rim
     ctx.beginPath();
     ctx.arc(cx, cy, outerRadius, 0, Math.PI * 2);
     ctx.fillStyle = '#B86E3E';
@@ -381,7 +381,7 @@ export function SpinningWheel({
       ctx.stroke();
     }
 
-    // Center hub wooden medallion
+    // Center hub medallion
     ctx.beginPath();
     ctx.arc(cx, cy, cssSize * 0.11, 0, Math.PI * 2);
     ctx.fillStyle = '#B86E3E';
@@ -543,7 +543,7 @@ export function SpinningWheel({
           onClick={handleSpin}
           disabled={buttonDisabled}
           aria-label="SPIN - රෝදය කරකවන්න"
-          className="absolute z-10 w-14 h-14 sm:w-16 sm:h-16 text-xs sm:text-sm rounded-full bg-[#C85A32] text-[#FFF9EE] border-[3.5px] border-[#3B261D] shadow-[0_3px_0_#3B261D] font-display font-bold tracking-wide flex items-center justify-center hover:bg-[#b54e29] active:translate-y-0.5 disabled:opacity-75 cursor-pointer"
+          className="absolute z-10 w-14 h-14 sm:w-16 sm:h-16 text-xs sm:text-sm rounded-full bg-[#C85A32] hover:bg-[#b54e29] text-[#FFF9EE] border-[3.5px] border-[#3B261D] shadow-[0_3px_0_#3B261D] font-display font-bold tracking-wide flex items-center justify-center active:translate-y-0.5 disabled:opacity-75 cursor-pointer"
         >
           SPIN
         </button>
