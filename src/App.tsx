@@ -264,6 +264,7 @@ export default function App() {
   const lastSnapshotAtRef = useRef<number>(Date.now());
   const snapshotSeqRef = useRef<number>(0);
   const syncInFlightRef = useRef<boolean>(false);
+  const pendingSyncRef = useRef<boolean>(false);
 
   const applyServerSnapshot = (next: SyncedRoomState | null) => {
     snapshotSeqRef.current += 1;
@@ -297,8 +298,15 @@ export default function App() {
     setRemoteRoom(next);
   };
 
+  const applyServerSnapshotRef = useRef(applyServerSnapshot);
+  applyServerSnapshotRef.current = applyServerSnapshot;
+
   const syncRoomFromServer = async (forceReconnectOnDrift = false) => {
-    if (role === 'local' || !roomCode || syncInFlightRef.current) return;
+    if (role === 'local' || !roomCode) return;
+    if (syncInFlightRef.current) {
+      pendingSyncRef.current = true;
+      return;
+    }
     syncInFlightRef.current = true;
     const seqAtStart = snapshotSeqRef.current;
     try {
@@ -306,7 +314,7 @@ export default function App() {
       // If a real-time onValue or transaction commit landed while fetch was in-flight, keep it
       if (snapshotSeqRef.current !== seqAtStart) return;
       if (result.status === 'not_found') {
-        applyServerSnapshot(null);
+        applyServerSnapshotRef.current(null);
         return;
       }
       if (result.status === 'ok') {
@@ -314,12 +322,15 @@ export default function App() {
         const drifted =
           !current ||
           result.room.updatedAt !== current.updatedAt ||
+          result.room.isSpinning !== current.isSpinning ||
+          result.room.spinState?.spinId !== current.spinState?.spinId ||
+          result.room.landedSliceId !== current.landedSliceId ||
           result.room.activeModal?.type !== current.activeModal?.type ||
           result.room.screen !== current.screen ||
           result.room.currentTurnIndex !== current.currentTurnIndex ||
           result.room.roundPopup !== current.roundPopup;
         if (drifted) {
-          applyServerSnapshot(result.room);
+          applyServerSnapshotRef.current(result.room);
           if (forceReconnectOnDrift) {
             reconnectRealtimeDb();
           }
@@ -329,6 +340,10 @@ export default function App() {
       }
     } finally {
       syncInFlightRef.current = false;
+      if (pendingSyncRef.current) {
+        pendingSyncRef.current = false;
+        void syncRoomFromServerRef.current(forceReconnectOnDrift);
+      }
     }
   };
 
@@ -345,7 +360,7 @@ export default function App() {
     const unsubscribe = subscribeToRoom(
       roomCode,
       (next) => {
-        applyServerSnapshot(next);
+        applyServerSnapshotRef.current(next);
       },
       () => {
         setLiveRoomError('Firebase සම්බන්ධතාවයේ දෝෂයක් ඇතිවිය.');
@@ -806,6 +821,9 @@ export default function App() {
 
   // Wheel Spin Synchronization
   const spinLaunchTimerRef = useRef<number | null>(null);
+  const spinStateRef = useRef(spinState);
+  spinStateRef.current = spinState;
+
   useEffect(() => {
     return () => {
       if (spinLaunchTimerRef.current !== null) {
@@ -813,6 +831,120 @@ export default function App() {
       }
     };
   }, []);
+
+  const commitModalForSpin = (completedSpinId: string, slice: WheelSlice) => {
+    mutateRoom((current) => {
+      if (current.activeModal !== null || current.spinState?.spinId !== completedSpinId) {
+        return null;
+      }
+      const turnPlayer =
+        current.players[current.currentTurnIndex % Math.max(1, current.players.length)] ??
+        current.players[0];
+      if (!turnPlayer) return null;
+
+      if (slice.kind === 'trivia') {
+        const { question, nextUsedQuestionIds } = pickRandomTriviaQuestion(
+          current.usedQuestionIds
+        );
+        return {
+          ...current,
+          isSpinning: false,
+          landedSliceId: slice.id,
+          usedQuestionIds: nextUsedQuestionIds,
+          activeModal: {
+            type: 'trivia',
+            question,
+            originalPlayerId: turnPlayer.id,
+            phase: 'ANSWERING',
+            answeringPlayerId: turnPlayer.id,
+            passedPlayerIds: [],
+            timeLeft: 60,
+            selectedOption: null,
+            resultKind: null,
+            penalizedPlayerId: null,
+          },
+        };
+      }
+
+      if (slice.kind === 'duel') {
+        const { prompt, nextUsedPromptIds } = pickDuelPromptFromList(current.usedPromptIds);
+        return {
+          ...current,
+          isSpinning: false,
+          landedSliceId: slice.id,
+          usedPromptIds: nextUsedPromptIds,
+          activeModal: {
+            type: 'duel',
+            prompt,
+            activePlayerId: turnPlayer.id,
+            isDemo: false,
+            step: 'PICK_OPPONENT',
+            opponentId: null,
+            currentBid: 0,
+            highestBidderId: null,
+            respondingPlayerId: null,
+            timeLeft: 60,
+            timerRunning: false,
+            count: 0,
+            winnerId: null,
+            bidderSucceeded: false,
+          },
+        };
+      }
+
+      if (slice.kind === 'lines') {
+        return {
+          ...current,
+          isSpinning: false,
+          landedSliceId: slice.id,
+          activeModal: {
+            type: 'lines',
+            activePlayerId: turnPlayer.id,
+            step: 'PICK_OPPONENT',
+            opponentId: null,
+            markedLine: null,
+            guessedLine: null,
+          },
+        };
+      }
+
+      if (slice.kind === 'mutti') {
+        return {
+          ...current,
+          isSpinning: false,
+          landedSliceId: slice.id,
+          activeModal: {
+            type: 'mutti',
+            activePlayerId: turnPlayer.id,
+            step: 'PICK_POT',
+            pots: createMuttiPots(),
+            selectedIndex: null,
+          },
+        };
+      }
+
+      return {
+        ...current,
+        isSpinning: false,
+        landedSliceId: slice.id,
+        activeModal: {
+          type: 'dice',
+          activePlayerId: turnPlayer.id,
+          step: 'PICK_OPPONENT',
+          opponentId: null,
+          mode: 'high',
+          p1Dice: null,
+          p2Dice: null,
+          rollingWho: null,
+          isTie: false,
+          winnerId: null,
+        },
+      };
+    });
+  };
+
+  const commitModalForSpinRef = useRef(commitModalForSpin);
+  commitModalForSpinRef.current = commitModalForSpin;
 
   const handleSpinStart = () => {
     if (!canSpinWheel || isSpinning || activeModal !== null || roundPopup !== null) return;
@@ -843,8 +975,9 @@ export default function App() {
 
   const handleSpinEnd = (slice: WheelSlice) => {
     sound.playStealChime();
-    const completedSpinId = spinState?.spinId ?? null;
-    const shouldCommit = isModerator || spinState?.initiatorId === clientId;
+    const currentSpin = spinStateRef.current;
+    const completedSpinId = currentSpin?.spinId ?? null;
+    const shouldCommit = isModerator || currentSpin?.initiatorId === clientId;
     if (!shouldCommit || !completedSpinId) return;
 
     mutateRoom((current) => {
@@ -862,116 +995,30 @@ export default function App() {
 
     spinLaunchTimerRef.current = window.setTimeout(() => {
       spinLaunchTimerRef.current = null;
-      mutateRoom((current) => {
-        if (current.activeModal !== null || current.spinState?.spinId !== completedSpinId) {
-          return null;
-        }
-        const turnPlayer =
-          current.players[current.currentTurnIndex % Math.max(1, current.players.length)] ??
-          current.players[0];
-        if (!turnPlayer) return null;
-
-        if (slice.kind === 'trivia') {
-          const { question, nextUsedQuestionIds } = pickRandomTriviaQuestion(
-            current.usedQuestionIds
-          );
-          return {
-            ...current,
-            isSpinning: false,
-            landedSliceId: slice.id,
-            usedQuestionIds: nextUsedQuestionIds,
-            activeModal: {
-              type: 'trivia',
-              question,
-              originalPlayerId: turnPlayer.id,
-              phase: 'ANSWERING',
-              answeringPlayerId: turnPlayer.id,
-              passedPlayerIds: [],
-              timeLeft: 60,
-              selectedOption: null,
-              resultKind: null,
-              penalizedPlayerId: null,
-            },
-          };
-        }
-
-        if (slice.kind === 'duel') {
-          const { prompt, nextUsedPromptIds } = pickDuelPromptFromList(current.usedPromptIds);
-          return {
-            ...current,
-            isSpinning: false,
-            landedSliceId: slice.id,
-            usedPromptIds: nextUsedPromptIds,
-            activeModal: {
-              type: 'duel',
-              prompt,
-              activePlayerId: turnPlayer.id,
-              isDemo: false,
-              step: 'PICK_OPPONENT',
-              opponentId: null,
-              currentBid: 0,
-              highestBidderId: null,
-              respondingPlayerId: null,
-              timeLeft: 60,
-              timerRunning: false,
-              count: 0,
-              winnerId: null,
-              bidderSucceeded: false,
-            },
-          };
-        }
-
-        if (slice.kind === 'lines') {
-          return {
-            ...current,
-            isSpinning: false,
-            landedSliceId: slice.id,
-            activeModal: {
-              type: 'lines',
-              activePlayerId: turnPlayer.id,
-              step: 'PICK_OPPONENT',
-              opponentId: null,
-              markedLine: null,
-              guessedLine: null,
-            },
-          };
-        }
-
-        if (slice.kind === 'mutti') {
-          return {
-            ...current,
-            isSpinning: false,
-            landedSliceId: slice.id,
-            activeModal: {
-              type: 'mutti',
-              activePlayerId: turnPlayer.id,
-              step: 'PICK_POT',
-              pots: createMuttiPots(),
-              selectedIndex: null,
-            },
-          };
-        }
-
-        return {
-          ...current,
-          isSpinning: false,
-          landedSliceId: slice.id,
-          activeModal: {
-            type: 'dice',
-            activePlayerId: turnPlayer.id,
-            step: 'PICK_OPPONENT',
-            opponentId: null,
-            mode: 'high',
-            p1Dice: null,
-            p2Dice: null,
-            rollingWho: null,
-            isTie: false,
-            winnerId: null,
-          },
-        };
-      });
+      commitModalForSpinRef.current(completedSpinId, slice);
     }, 520);
   };
+
+  // Watchdog: recovers automatically if requestAnimationFrame or launch timer was throttled on mobile
+  const activeSpinWatchId =
+    (isSpinning || landedSliceId !== null) && activeModal === null
+      ? spinState?.spinId ?? null
+      : null;
+  useEffect(() => {
+    if (!activeSpinWatchId) return;
+    const spin = spinStateRef.current;
+    if (!spin || spin.spinId !== activeSpinWatchId) return;
+    if (!isModerator && spin.initiatorId !== clientId) return;
+
+    const watchdogId = window.setTimeout(() => {
+      const latestSpin = spinStateRef.current;
+      if (!latestSpin || latestSpin.spinId !== activeSpinWatchId) return;
+      const slice = WHEEL_SLICES[latestSpin.sliceIndex] ?? WHEEL_SLICES[0];
+      commitModalForSpinRef.current(activeSpinWatchId, slice);
+    }, 6500);
+
+    return () => window.clearTimeout(watchdogId);
+  }, [activeSpinWatchId, isModerator, clientId]);
 
   // Trivia Handlers
   const handleTriviaSelectOption = (index: number) => {

@@ -221,6 +221,10 @@ export function SpinningWheel({
   const flapperAngleRef = useRef<number>(0);
   const animFrameRef = useRef<number>(0);
   const lastSpinIdRef = useRef<string | null>(null);
+  const latestRemoteSpinRef = useRef<SpinState | null>(remoteSpin);
+  latestRemoteSpinRef.current = remoteSpin;
+  const isSpinningRef = useRef<boolean>(isSpinning);
+  isSpinningRef.current = isSpinning;
   const onSpinEndRef = useRef(onSpinEnd);
   onSpinEndRef.current = onSpinEnd;
   const [flapperTilt, setFlapperTilt] = useState(0);
@@ -420,29 +424,35 @@ export function SpinningWheel({
     };
   }, [tvMode]);
 
-  // Animate whenever remoteSpin.spinId changes
+  // Animate whenever remoteSpin.spinId changes (ignore object-reference churn from RTDB snapshots)
+  const activeSpinId = remoteSpin?.spinId ?? null;
   useEffect(() => {
-    if (!remoteSpin) return;
-    if (remoteSpin.spinId === lastSpinIdRef.current) return;
-    lastSpinIdRef.current = remoteSpin.spinId;
+    if (!activeSpinId) {
+      lastSpinIdRef.current = null;
+      return;
+    }
+    const spin = latestRemoteSpinRef.current;
+    if (!spin || spin.spinId !== activeSpinId) return;
+    if (spin.spinId === lastSpinIdRef.current) return;
+    lastSpinIdRef.current = spin.spinId;
 
     if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
 
     const startRot = rotationRef.current;
     const targetPointerRelative =
-      remoteSpin.sliceIndex * sliceAngle + remoteSpin.insideRatio * sliceAngle;
+      spin.sliceIndex * sliceAngle + spin.insideRatio * sliceAngle;
     const desiredEndRotMod =
       ((-Math.PI / 2 - targetPointerRelative) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
     const startMod = ((startRot % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
     let deltaMod = desiredEndRotMod - startMod;
     if (deltaMod < 0) deltaMod += Math.PI * 2;
 
-    const totalDelta = remoteSpin.extraTurns * Math.PI * 2 + deltaMod;
-    const elapsedSinceStart = Math.max(0, Date.now() - remoteSpin.startedAt);
-    const winningSlice = WHEEL_SLICES[remoteSpin.sliceIndex] ?? WHEEL_SLICES[0];
+    const totalDelta = spin.extraTurns * Math.PI * 2 + deltaMod;
+    const elapsedSinceStart = Math.max(0, Date.now() - spin.startedAt);
+    const winningSlice = WHEEL_SLICES[spin.sliceIndex] ?? WHEEL_SLICES[0];
 
-    // If joined after spin already completed, snap directly to target angle
-    if (elapsedSinceStart >= 4350) {
+    // If joined after spin already completed (or stale >15s), snap directly to target angle
+    if (!isSpinningRef.current || elapsedSinceStart >= 15000) {
       const finalRot = startRot + totalDelta;
       rotationRef.current = finalRot;
       setFlapperTilt(0);
@@ -450,7 +460,9 @@ export function SpinningWheel({
       return;
     }
 
-    const duration = Math.max(900, 4400 - elapsedSinceStart);
+    // Clamp duration cleanly so minor phone-to-host clock skew never kills a live spin
+    const duration =
+      elapsedSinceStart >= 3500 ? 900 : Math.max(900, 4400 - elapsedSinceStart);
     const startTime = performance.now();
     let lastPegStep = Math.floor((startRot + Math.PI / 2) / sliceAngle);
 
@@ -490,7 +502,7 @@ export function SpinningWheel({
     return () => {
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     };
-  }, [remoteSpin, sliceAngle]);
+  }, [activeSpinId, sliceAngle]);
 
   const handleSpin = () => {
     if (isSpinning || disabled || !canSpin) return;
