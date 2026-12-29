@@ -179,7 +179,7 @@ export function LiveRoomModal({
           <div className="mt-4 space-y-4">
             <div className="bg-[#FBF3E4] border-2 border-[#3B261D] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-4 min-w-0">
-                <RoomQrCode roomCode={roomCode} size={104} />
+                <RoomQrCode roomCode={roomCode} size={tvMode ? 152 : 108} />
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-[#3B261D]/70 font-sinhala">
                     කාමර අංකය (Room Code)

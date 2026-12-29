@@ -1891,189 +1891,204 @@ export default function App() {
           </div>
         ) : screen === 'LOBBY' ? (
           isTvMode ? (
-            /* TV LOBBY: Title + Big Veranda Picture Take Center Stage, Compact Players + Side Drawer */
+            /* TV LOBBY: Top = Veranda + Title/Desc/Players/Start tucked cleanly together; Bottom = Full-width Giant QR Band */
             <div className="lg:flex-1 lg:min-h-0 flex flex-col lg:overflow-hidden">
-              <section className="retro-card rounded-3xl p-4 sm:p-7 lg:flex-1 lg:min-h-0 grid grid-cols-1 lg:grid-cols-[1.35fr_0.65fr] gap-5 lg:gap-6 items-stretch lg:overflow-hidden">
-                {/* Big Featured Veranda Illustration */}
-                <div className="rounded-2xl overflow-hidden border-[3.5px] border-[#3B261D] shadow-[0_5px_0_#3B261D] bg-[#FBF3E4] min-h-0 h-full">
-                  <img
-                    src="/assets/veranda_scene.png"
-                    alt="Sri Lankan friends playing a party wheel game on a sunny tropical veranda"
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover object-center"
-                  />
-                </div>
-
-                {/* Right Column: Giant Title, Live QR Join Strip, Compact Player Chips + Side Popup Trigger, Start CTA */}
-                <div className="flex flex-col justify-between min-h-0 gap-3 py-0.5">
-                  <div className="text-center lg:text-left">
-                    <div className="flex justify-center lg:justify-start items-center gap-2.5 mb-2">
-                      <CartoonAvatar avatarId="01-sunil" size={42} />
-                      <CartoonAvatar avatarId="02-ruwani" size={42} />
-                      <CartoonAvatar avatarId="03-kasun" size={42} />
-                      <CartoonAvatar avatarId="04-nilmini" size={42} />
-                    </div>
-
-                    <h1 className="font-display text-3xl sm:text-5xl xl:text-6xl font-bold text-[#3B261D] tracking-tight leading-none">
-                      DANNE NA BAN
-                      <span className="block text-[#C85A32] font-sinhala text-2xl sm:text-4xl xl:text-5xl mt-1.5">
-                        දන්නේ නෑ බං
-                      </span>
-                    </h1>
-
-                    <p className="mt-2 text-sm sm:text-base font-semibold text-[#3B261D]/85 font-sinhala leading-relaxed">
-                      ක්‍රිකට්, කාටූන්, සිංහල ගීත, වෙළෙඳ නාම ඇතුළු තවත් ගොඩක් දේ ගැන මරු ප්‍රශ්න එක්ක,{' '}
-                      <strong className="text-[#C85A32]">වරෙන් වලියට</strong> ලංසු සටන්,{' '}
-                      <strong className="text-[#8C4256]">වැඩි අඩු</strong>, <strong className="text-[#2E6F6D]">ඉරි අල්ලන්න</strong> සහ{' '}
-                      <strong className="text-[#2D6A9F]">කණා මුට්ටි</strong> සමඟ සුපිරි සිංහල සාද ක්‍රීඩාව!
-                    </p>
+              <section className="retro-card rounded-3xl p-4 sm:p-5 lg:p-5 lg:flex-1 lg:min-h-0 flex flex-col gap-3 lg:overflow-hidden">
+                {/* Top Split: Veranda Artwork (Left) + Title, Description, Player Strip & Start CTA (Right, tucked upward) */}
+                <div className="lg:flex-1 lg:min-h-0 grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-4 lg:gap-5 items-stretch">
+                  <div className="rounded-2xl overflow-hidden border-[3.5px] border-[#3B261D] shadow-[0_5px_0_#3B261D] bg-[#FBF3E4] min-h-[190px] h-full">
+                    <img
+                      src="/assets/veranda_scene.png"
+                      alt="Sri Lankan friends playing a party wheel game on a sunny tropical veranda"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover object-center"
+                    />
                   </div>
 
-                  {role !== 'local' && roomCode && (
-                    <div className="bg-[#FFF9EE] border-2 border-[#3B261D] rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-[11px] font-bold text-[#3B261D]/70 font-sinhala">
-                          දුරකථනයෙන් එක්වීමට QR Scan කරන්න හෝ Code ඇතුළත් කරන්න
-                        </p>
-                        <div className="flex items-baseline gap-2.5 mt-0.5">
-                          <span className="text-xs font-bold text-[#3E8E8C] font-display uppercase tracking-wider">
-                            ROOM CODE
-                          </span>
-                          <span className="font-display text-2xl sm:text-3xl font-bold tracking-widest text-[#C85A32]">
-                            {roomCode}
-                          </span>
-                        </div>
+                  {/* Right Column: Title/Description with Player Details & Start CTA grouped tightly up near description */}
+                  <div className="flex flex-col justify-start min-h-0 gap-2 lg:gap-2.5">
+                    <div className="text-center lg:text-left">
+                      <div className="hidden [@media(min-height:800px)]:flex justify-center lg:justify-start items-center gap-2 mb-1">
+                        <CartoonAvatar avatarId="01-sunil" size={32} />
+                        <CartoonAvatar avatarId="02-ruwani" size={32} />
+                        <CartoonAvatar avatarId="03-kasun" size={32} />
+                        <CartoonAvatar avatarId="04-nilmini" size={32} />
                       </div>
-                      <RoomQrCode roomCode={roomCode} size={76} />
-                    </div>
-                  )}
 
-                  {/* Compact Player Strip + Side Popup Button */}
-                  <div className="bg-[#FBF3E4] border-2 border-[#3B261D] rounded-2xl p-3 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-extrabold text-[#3B261D] font-sinhala">
-                        ක්‍රීඩකයන් ({players.length}/8)
-                      </span>
-                      {canManagePlayers && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            sound.playClick();
-                            setShowPlayerDrawer(true);
-                          }}
-                          className="retro-btn bg-[#3E8E8C] hover:bg-[#347b79] text-[#FFF9EE] px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Users className="w-4 h-4" />
-                          <span className="font-sinhala">ක්‍රීඩකයන් තෝරන්න</span>
-                        </button>
-                      )}
-                    </div>
+                      <h1 className="font-display text-3xl sm:text-4xl [@media(min-height:840px)]:text-5xl font-bold text-[#3B261D] tracking-tight leading-none">
+                        DANNE NA BAN
+                        <span className="block text-[#C85A32] font-sinhala text-2xl sm:text-3xl [@media(min-height:840px)]:text-4xl mt-0.5">
+                          දන්නේ නෑ බං
+                        </span>
+                      </h1>
 
-                    {players.length === 0 ? (
-                      <p className="text-xs sm:text-sm font-bold text-[#3B261D]/70 font-sinhala py-1">
-                        තවම ක්‍රීඩකයන් නැත — ක්‍රීඩකයන් එක් කරන්න හෝ දුරකථනයෙන් එක්වන්න.
+                      <p className="mt-1 text-xs sm:text-sm font-semibold text-[#3B261D]/85 font-sinhala leading-snug">
+                        ක්‍රිකට්, කාටූන්, සිංහල ගීත, වෙළෙඳ නාම ඇතුළු තවත් ගොඩක් දේ ගැන මරු ප්‍රශ්න එක්ක,{' '}
+                        <strong className="text-[#C85A32]">වරෙන් වලියට</strong> ලංසු සටන්,{' '}
+                        <strong className="text-[#8C4256]">වැඩි අඩු</strong>, <strong className="text-[#2E6F6D]">ඉරි අල්ලන්න</strong> සහ{' '}
+                        <strong className="text-[#2D6A9F]">කණා මුට්ටි</strong> සමඟ සුපිරි සිංහල සාද ක්‍රීඩාව!
                       </p>
-                    ) : (
-                      <div className="flex flex-wrap gap-1.5">
-                        {players.map((p) => (
-                          <div
-                            key={p.id}
-                            className={`border-2 border-[#3B261D] rounded-xl px-2.5 py-1 flex items-center gap-1.5 ${
-                              p.id === myPlayerId ? 'bg-[#E6B33D]/50' : 'bg-[#FFF9EE]'
-                            }`}
+                    </div>
+
+                    {/* Player Strip placed right near Description */}
+                    <div className="bg-[#FBF3E4] border-2 border-[#3B261D] rounded-2xl p-2.5 space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs sm:text-sm font-extrabold text-[#3B261D] font-sinhala">
+                          ක්‍රීඩකයන් ({players.length}/8)
+                        </span>
+                        {canManagePlayers && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              sound.playClick();
+                              setShowPlayerDrawer(true);
+                            }}
+                            className="retro-btn bg-[#3E8E8C] hover:bg-[#347b79] text-[#FFF9EE] px-3 py-1 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer"
                           >
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (!canManagePlayers) return;
-                                sound.playClick();
-                                setShowPlayerDrawer(true);
-                              }}
-                              className={`flex items-center gap-1.5 ${
-                                canManagePlayers ? 'cursor-pointer' : 'cursor-default'
+                            <Users className="w-4 h-4" />
+                            <span className="font-sinhala">ක්‍රීඩකයන් තෝරන්න</span>
+                          </button>
+                        )}
+                      </div>
+
+                      {players.length === 0 ? (
+                        <p className="text-xs sm:text-sm font-bold text-[#3B261D]/70 font-sinhala py-1">
+                          තවම ක්‍රීඩකයන් නැත — ක්‍රීඩකයන් එක් කරන්න හෝ දුරකථනයෙන් එක්වන්න.
+                        </p>
+                      ) : (
+                        <div className="flex flex-wrap gap-1.5">
+                          {players.map((p) => (
+                            <div
+                              key={p.id}
+                              className={`border-2 border-[#3B261D] rounded-xl px-2 py-0.5 flex items-center gap-1.5 ${
+                                p.id === myPlayerId ? 'bg-[#E6B33D]/50' : 'bg-[#FFF9EE]'
                               }`}
                             >
-                              <CartoonAvatar avatarId={p.avatarId} size={26} />
-                              <span className="text-xs sm:text-sm font-bold text-[#3B261D] truncate max-w-[95px]">
-                                {p.name}
-                              </span>
-                            </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!canManagePlayers) return;
+                                  sound.playClick();
+                                  setShowPlayerDrawer(true);
+                                }}
+                                className={`flex items-center gap-1.5 ${
+                                  canManagePlayers ? 'cursor-pointer' : 'cursor-default'
+                                }`}
+                              >
+                                <CartoonAvatar avatarId={p.avatarId} size={22} />
+                                <span className="text-xs font-bold text-[#3B261D] truncate max-w-[84px]">
+                                  {p.name}
+                                </span>
+                              </button>
 
-                            {canManagePlayers && (
-                              confirmRemovePlayerId === p.id ? (
-                                <div className="flex items-center gap-1 ml-0.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRemovePlayer(p.id)}
-                                    aria-label={`${p.name} ඉවත් කිරීම තහවුරු කරන්න`}
-                                    className="bg-[#C85A32] hover:bg-[#b54e29] text-[#FFF9EE] rounded-md px-1.5 py-0.5 text-[10px] font-extrabold font-sinhala cursor-pointer"
-                                  >
-                                    ඉවත්
-                                  </button>
+                              {canManagePlayers && (
+                                confirmRemovePlayerId === p.id ? (
+                                  <div className="flex items-center gap-1 ml-0.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemovePlayer(p.id)}
+                                      aria-label={`${p.name} ඉවත් කිරීම තහවුරු කරන්න`}
+                                      className="bg-[#C85A32] hover:bg-[#b54e29] text-[#FFF9EE] rounded-md px-1.5 py-0.5 text-[10px] font-extrabold font-sinhala cursor-pointer"
+                                    >
+                                      ඉවත්
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        sound.playClick();
+                                        setConfirmRemovePlayerId(null);
+                                      }}
+                                      aria-label="අවලංගු කරන්න"
+                                      className="bg-[#FBF3E4] hover:bg-[#E6B33D]/40 text-[#3B261D] rounded-md p-0.5 cursor-pointer"
+                                    >
+                                      <X className="w-3 h-3" />
+                                    </button>
+                                  </div>
+                                ) : (
                                   <button
                                     type="button"
                                     onClick={() => {
                                       sound.playClick();
-                                      setConfirmRemovePlayerId(null);
+                                      setConfirmRemovePlayerId(p.id);
                                     }}
-                                    aria-label="අවලංගු කරන්න"
-                                    className="bg-[#FBF3E4] hover:bg-[#E6B33D]/40 text-[#3B261D] rounded-md p-0.5 cursor-pointer"
+                                    aria-label={`${p.name} ඉවත් කරන්න`}
+                                    title={`${p.name} ඉවත් කරන්න`}
+                                    className="text-[#C85A32]/75 hover:text-[#C85A32] p-0.5 rounded-md hover:bg-[#C85A32]/15 cursor-pointer"
                                   >
-                                    <X className="w-3 h-3" />
+                                    <Trash2 className="w-3.5 h-3.5" />
                                   </button>
-                                </div>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    sound.playClick();
-                                    setConfirmRemovePlayerId(p.id);
-                                  }}
-                                  aria-label={`${p.name} ඉවත් කරන්න`}
-                                  title={`${p.name} ඉවත් කරන්න`}
-                                  className="text-[#C85A32]/75 hover:text-[#C85A32] p-0.5 rounded-md hover:bg-[#C85A32]/15 cursor-pointer"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              )
-                            )}
-                          </div>
-                        ))}
+                                )
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {lobbyError && (
+                      <p className="text-xs sm:text-sm font-bold text-[#C85A32] font-sinhala text-center">
+                        {lobbyError}
+                      </p>
+                    )}
+
+                    {/* Primary Start CTA or Waiting Banner */}
+                    {isModerator ? (
+                      <button
+                        type="button"
+                        onClick={handleStartGame}
+                        className="retro-btn w-full flex-wrap bg-[#C85A32] hover:bg-[#b54e29] text-[#FFF9EE] px-5 py-2.5 [@media(min-height:840px)]:py-3.5 rounded-2xl text-base sm:text-xl font-extrabold flex items-center justify-center gap-2.5 cursor-pointer"
+                      >
+                        <Play className="w-5 h-5 fill-current" />
+                        <span className="font-display">Start Game</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-sinhala">ක්‍රීඩාව අරඹන්න</span>
+                      </button>
+                    ) : (
+                      <div className="bg-[#E6B33D]/30 border-2 border-[#3B261D] rounded-2xl px-4 py-2.5 text-center">
+                        <p className="font-extrabold text-sm sm:text-base text-[#3B261D] font-sinhala">
+                          පාලක විසින් තරගය අරඹන තෙක් රැඳී සිටින්න...
+                        </p>
+                        {roomCode && (
+                          <p className="text-xs font-bold text-[#C85A32] font-display tracking-wider mt-0.5">
+                            ROOM CODE: {roomCode}
+                          </p>
+                        )}
                       </div>
                     )}
                   </div>
-
-                  {lobbyError && (
-                    <p className="text-xs sm:text-sm font-bold text-[#C85A32] font-sinhala text-center">
-                      {lobbyError}
-                    </p>
-                  )}
-
-                  {/* Primary Start CTA or Waiting Banner */}
-                  {isModerator ? (
-                    <button
-                      type="button"
-                      onClick={handleStartGame}
-                      className="retro-btn w-full bg-[#C85A32] hover:bg-[#b54e29] text-[#FFF9EE] px-6 py-4 rounded-2xl text-xl sm:text-2xl font-extrabold flex items-center justify-center gap-3 cursor-pointer"
-                    >
-                      <Play className="w-6 h-6 fill-current" />
-                      <span className="font-display">Start Game</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-sinhala">ක්‍රීඩාව අරඹන්න</span>
-                    </button>
-                  ) : (
-                    <div className="bg-[#E6B33D]/30 border-2 border-[#3B261D] rounded-2xl px-5 py-4 text-center">
-                      <p className="font-extrabold text-base sm:text-lg text-[#3B261D] font-sinhala">
-                        පාලක විසින් තරගය අරඹන තෙක් රැඳී සිටින්න...
-                      </p>
-                      {roomCode && (
-                        <p className="text-xs font-bold text-[#C85A32] font-display tracking-wider mt-1">
-                          ROOM CODE: {roomCode}
-                        </p>
-                      )}
-                    </div>
-                  )}
                 </div>
+
+                {/* Lower Whole Space: Giant QR + Room Code Join Bar */}
+                {role !== 'local' && roomCode && (
+                  <div
+                    data-tv-qr-bar="true"
+                    className="shrink-0 bg-[#FFF9EE] border-[3px] border-[#3B261D] shadow-[0_4px_0_#3B261D] rounded-2xl px-5 py-2.5 [@media(min-height:840px)]:py-3.5 flex flex-wrap items-center justify-between gap-4"
+                  >
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <p className="text-sm sm:text-lg xl:text-xl font-extrabold text-[#3E8E8C] font-sinhala leading-snug">
+                        දුරකථනයෙන් එක්වීමට QR Code එක Scan කරන්න!
+                      </p>
+                      <p className="text-xs sm:text-sm font-semibold text-[#3B261D]/75 font-sinhala">
+                        නැත්නම් කාමර අංකය (Room Code) ඇතුළත් කර එක්වන්න
+                      </p>
+                      <div className="flex flex-wrap items-baseline gap-3 pt-1">
+                        <span className="text-xs sm:text-sm font-bold text-[#3B261D]/70 font-display uppercase tracking-wider">
+                          ROOM CODE
+                        </span>
+                        <span className="font-display text-4xl sm:text-5xl xl:text-6xl font-bold tracking-widest text-[#C85A32] leading-none">
+                          {roomCode}
+                        </span>
+                      </div>
+                    </div>
+
+                    <RoomQrCode
+                      roomCode={roomCode}
+                      size={220}
+                      className="p-2"
+                      svgClassName="w-36 h-36 sm:w-40 sm:h-40 lg:w-36 lg:h-36 [@media(min-height:800px)]:w-48 [@media(min-height:800px)]:h-48 [@media(min-height:920px)]:w-64 [@media(min-height:920px)]:h-64"
+                    />
+                  </div>
+                )}
               </section>
             </div>
           ) : (

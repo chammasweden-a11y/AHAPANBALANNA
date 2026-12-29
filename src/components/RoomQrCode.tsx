@@ -12,9 +12,15 @@ interface RoomQrCodeProps {
   roomCode: string;
   size?: number;
   className?: string;
+  svgClassName?: string;
 }
 
-export function RoomQrCode({ roomCode, size = 112, className = '' }: RoomQrCodeProps) {
+export function RoomQrCode({
+  roomCode,
+  size = 112,
+  className = '',
+  svgClassName = '',
+}: RoomQrCodeProps) {
   const joinUrl = getPlayerJoinUrl(roomCode);
 
   const matrix = useMemo(() => {
@@ -44,6 +50,7 @@ export function RoomQrCode({ roomCode, size = 112, className = '' }: RoomQrCodeP
         height={size}
         viewBox={`0 0 ${viewSize} ${viewSize}`}
         shapeRendering="crispEdges"
+        className={svgClassName}
         role="img"
         aria-label={`QR code to join room ${roomCode}`}
       >
