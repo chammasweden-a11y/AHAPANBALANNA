@@ -16,6 +16,8 @@ import {
   LogOut,
   Music,
   SkipForward,
+  Check,
+  X,
 } from 'lucide-react';
 import {
   AVATAR_OPTIONS,
@@ -192,6 +194,7 @@ export default function App() {
   const [musicEnabled, setMusicEnabled] = useState<boolean>(true);
   const [musicTrackIndex, setMusicTrackIndex] = useState<number>(0);
   const [lobbyError, setLobbyError] = useState<string>('');
+  const [confirmRemovePlayerId, setConfirmRemovePlayerId] = useState<string | null>(null);
   const [isTvMode, setIsTvMode] = useState<boolean>(false);
   const [showQuickInfo, setShowQuickInfo] = useState<boolean>(false);
   const [showPlayerDrawer, setShowPlayerDrawer] = useState<boolean>(false);
@@ -219,6 +222,7 @@ export default function App() {
   } = roomState;
 
   const isModerator = role === 'local' || role === 'moderator';
+  const canManagePlayers = isModerator || role === 'tv';
   const canPlayerInteract = role === 'player' && allowPlayerDeviceActions;
 
   const safeTurnIndex = players.length > 0 ? currentTurnIndex % players.length : 0;
@@ -269,6 +273,24 @@ export default function App() {
       setRoomCode(null);
       setRemoteRoom(null);
       setMyPlayerId(null);
+      return;
+    }
+    if (role === 'player' && myPlayerId && !next.players.some((p) => p.id === myPlayerId)) {
+      try {
+        window.sessionStorage.removeItem('dnb_room_code');
+        window.sessionStorage.removeItem('dnb_player_id');
+        if (window.location.search) {
+          window.history.replaceState(null, '', window.location.pathname);
+        }
+      } catch {
+        // Ignore storage/history errors
+      }
+      setLobbyError('පාලක විසින් ඔබව ක්‍රීඩාවෙන් ඉවත් කරන ලදී.');
+      setRole('local');
+      setRoomCode(null);
+      setRemoteRoom(null);
+      setMyPlayerId(null);
+      setShowLiveRoomModal(false);
       return;
     }
     lastSnapshotAtRef.current = Date.now();
@@ -630,13 +652,82 @@ export default function App() {
   };
 
   const handleRemovePlayer = (id: string) => {
-    if (!isModerator || players.length <= 2) return;
+    if (!canManagePlayers || players.length <= 2) return;
     sound.playClick();
+    setConfirmRemovePlayerId(null);
     mutateRoom((current) => {
-      if (current.players.length <= 2) return null;
+      const removedIdx = current.players.findIndex((p) => p.id === id);
+      if (removedIdx < 0 || current.players.length <= 2) return null;
+
+      const nextPlayers = current.players.filter((p) => p.id !== id);
+      const oldLen = current.players.length;
+      const oldSafeTurn = ((current.currentTurnIndex % oldLen) + oldLen) % oldLen;
+
+      let nextTurnIndex = oldSafeTurn;
+      if (removedIdx < oldSafeTurn) {
+        nextTurnIndex = oldSafeTurn - 1;
+      } else if (removedIdx === oldSafeTurn) {
+        nextTurnIndex = oldSafeTurn % nextPlayers.length;
+      }
+
+      let nextActiveModal = current.activeModal;
+      let nextLandedSliceId = current.landedSliceId;
+      let nextIsSpinning = current.isSpinning;
+      let nextSpinState = current.spinState;
+
+      if (removedIdx === oldSafeTurn) {
+        nextIsSpinning = false;
+        nextSpinState = null;
+        if (!nextActiveModal) {
+          nextLandedSliceId = null;
+        }
+      }
+
+      if (nextActiveModal) {
+        if (nextActiveModal.type === 'trivia') {
+          const nextPassed = nextActiveModal.passedPlayerIds.filter((pid) => pid !== id);
+          const stuckOnRemoved =
+            nextActiveModal.answeringPlayerId === id ||
+            (nextActiveModal.originalPlayerId === id && nextActiveModal.phase !== 'RESULT') ||
+            (nextActiveModal.phase === 'STEAL_PICK' &&
+              nextPlayers.every((p) => nextPassed.includes(p.id)));
+          if (stuckOnRemoved) {
+            nextActiveModal = null;
+            nextLandedSliceId = null;
+            nextIsSpinning = false;
+          } else {
+            nextActiveModal = {
+              ...nextActiveModal,
+              passedPlayerIds: nextPassed,
+            };
+          }
+        } else if (
+          nextActiveModal.type === 'duel' ||
+          nextActiveModal.type === 'dice' ||
+          nextActiveModal.type === 'lines'
+        ) {
+          if (nextActiveModal.activePlayerId === id || nextActiveModal.opponentId === id) {
+            nextActiveModal = null;
+            nextLandedSliceId = null;
+            nextIsSpinning = false;
+          }
+        } else if (nextActiveModal.type === 'mutti') {
+          if (nextActiveModal.activePlayerId === id) {
+            nextActiveModal = null;
+            nextLandedSliceId = null;
+            nextIsSpinning = false;
+          }
+        }
+      }
+
       return {
         ...current,
-        players: current.players.filter((p) => p.id !== id),
+        players: nextPlayers,
+        currentTurnIndex: nextTurnIndex,
+        isSpinning: nextIsSpinning,
+        spinState: nextSpinState,
+        landedSliceId: nextLandedSliceId,
+        activeModal: nextActiveModal,
       };
     });
   };
@@ -1807,23 +1898,68 @@ export default function App() {
 
                     <div className="flex flex-wrap gap-1.5">
                       {players.map((p) => (
-                        <button
+                        <div
                           key={p.id}
-                          type="button"
-                          onClick={() => {
-                            if (!isModerator) return;
-                            sound.playClick();
-                            setShowPlayerDrawer(true);
-                          }}
                           className={`border-2 border-[#3B261D] rounded-xl px-2.5 py-1 flex items-center gap-1.5 ${
                             p.id === myPlayerId ? 'bg-[#E6B33D]/50' : 'bg-[#FFF9EE]'
-                          } ${isModerator ? 'hover:bg-[#E6B33D]/30 cursor-pointer' : 'cursor-default'}`}
+                          }`}
                         >
-                          <CartoonAvatar avatarId={p.avatarId} size={26} />
-                          <span className="text-xs sm:text-sm font-bold text-[#3B261D] truncate max-w-[95px]">
-                            {p.name}
-                          </span>
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!isModerator) return;
+                              sound.playClick();
+                              setShowPlayerDrawer(true);
+                            }}
+                            className={`flex items-center gap-1.5 ${
+                              isModerator ? 'cursor-pointer' : 'cursor-default'
+                            }`}
+                          >
+                            <CartoonAvatar avatarId={p.avatarId} size={26} />
+                            <span className="text-xs sm:text-sm font-bold text-[#3B261D] truncate max-w-[95px]">
+                              {p.name}
+                            </span>
+                          </button>
+
+                          {canManagePlayers && !isModerator && players.length > 2 && (
+                            confirmRemovePlayerId === p.id ? (
+                              <div className="flex items-center gap-1 ml-0.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemovePlayer(p.id)}
+                                  aria-label={`${p.name} ඉවත් කිරීම තහවුරු කරන්න`}
+                                  className="bg-[#C85A32] hover:bg-[#b54e29] text-[#FFF9EE] rounded-md px-1.5 py-0.5 text-[10px] font-extrabold font-sinhala cursor-pointer"
+                                >
+                                  ඉවත්
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    sound.playClick();
+                                    setConfirmRemovePlayerId(null);
+                                  }}
+                                  aria-label="අවලංගු කරන්න"
+                                  className="bg-[#FBF3E4] hover:bg-[#E6B33D]/40 text-[#3B261D] rounded-md p-0.5 cursor-pointer"
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  sound.playClick();
+                                  setConfirmRemovePlayerId(p.id);
+                                }}
+                                aria-label={`${p.name} ඉවත් කරන්න`}
+                                title={`${p.name} ඉවත් කරන්න`}
+                                className="text-[#C85A32]/75 hover:text-[#C85A32] p-0.5 rounded-md hover:bg-[#C85A32]/15 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )
+                          )}
+                        </div>
                       ))}
                     </div>
                   </div>
@@ -2181,11 +2317,13 @@ export default function App() {
                       const isTurn = activePlayer && player.id === activePlayer.id;
                       const isNegative = player.score < 0;
                       const compactTvGrid = isTvMode && players.length > 4;
+                      const canRemove = canManagePlayers && players.length > 2;
+                      const confirmingRemove = canRemove && confirmRemovePlayerId === player.id;
 
                       return (
                         <div
                           key={player.id}
-                          className={`rounded-2xl border-2 border-[#3B261D] flex items-center justify-between gap-2.5 transition-colors ${
+                          className={`rounded-2xl border-2 border-[#3B261D] flex items-center justify-between gap-2 transition-colors ${
                             compactTvGrid
                               ? 'px-3 py-2'
                               : isTvMode
@@ -2230,22 +2368,68 @@ export default function App() {
                             </div>
                           </div>
 
-                          <div
-                            className={`font-display font-bold tabular-nums rounded-xl border-2 border-[#3B261D] ${
-                              compactTvGrid
-                                ? 'text-xl sm:text-2xl px-2.5 py-0.5'
-                                : isTvMode
-                                ? 'text-2xl sm:text-3xl px-3.5 py-1'
-                                : 'text-xl sm:text-2xl px-3 py-1'
-                            } ${
-                              isNegative
-                                ? 'bg-[#C85A32] text-[#FFF9EE]'
-                                : player.score > 0
-                                ? 'bg-[#6B8E4E] text-[#FFF9EE]'
-                                : 'bg-[#FFF9EE] text-[#3B261D]'
-                            }`}
-                          >
-                            {player.score}
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {confirmingRemove ? (
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemovePlayer(player.id)}
+                                  aria-label={`${player.name} ඉවත් කිරීම තහවුරු කරන්න`}
+                                  className="retro-btn bg-[#C85A32] hover:bg-[#b54e29] text-[#FFF9EE] px-2.5 py-1 rounded-xl font-sinhala font-bold text-xs flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Check className="w-3.5 h-3.5" />
+                                  <span>ඉවත්</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    sound.playClick();
+                                    setConfirmRemovePlayerId(null);
+                                  }}
+                                  aria-label="අවලංගු කරන්න"
+                                  className="retro-btn bg-[#FFF9EE] hover:bg-[#E6B33D]/30 text-[#3B261D] w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer"
+                                >
+                                  <X className="w-4 h-4" />
+                                </button>
+                              </div>
+                            ) : (
+                              <>
+                                <div
+                                  className={`font-display font-bold tabular-nums rounded-xl border-2 border-[#3B261D] ${
+                                    compactTvGrid
+                                      ? 'text-xl sm:text-2xl px-2.5 py-0.5'
+                                      : isTvMode
+                                      ? 'text-2xl sm:text-3xl px-3.5 py-1'
+                                      : 'text-xl sm:text-2xl px-3 py-1'
+                                  } ${
+                                    isNegative
+                                      ? 'bg-[#C85A32] text-[#FFF9EE]'
+                                      : player.score > 0
+                                      ? 'bg-[#6B8E4E] text-[#FFF9EE]'
+                                      : 'bg-[#FFF9EE] text-[#3B261D]'
+                                  }`}
+                                >
+                                  {player.score}
+                                </div>
+
+                                {canRemove && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      sound.playClick();
+                                      setConfirmRemovePlayerId(player.id);
+                                    }}
+                                    aria-label={`${player.name} ඉවත් කරන්න`}
+                                    title={`${player.name} ඉවත් කරන්න`}
+                                    className={`retro-btn bg-[#FFF9EE] hover:bg-[#C85A32]/15 text-[#C85A32] rounded-xl flex items-center justify-center cursor-pointer ${
+                                      compactTvGrid ? 'w-7 h-7' : 'w-8 h-8'
+                                    }`}
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </>
+                            )}
                           </div>
                         </div>
                       );
@@ -2302,6 +2486,7 @@ export default function App() {
         onJoinAsPlayer={handleJoinAsPlayer}
         onJoinAsTv={handleJoinAsTv}
         onToggleAllowPlayerActions={handleToggleAllowPlayerActions}
+        onRemovePlayer={canManagePlayers ? handleRemovePlayer : undefined}
         onLeaveRoom={handleLeaveRoom}
       />
 

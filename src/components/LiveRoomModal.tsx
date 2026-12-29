@@ -10,6 +10,7 @@ import {
   LogOut,
   Users,
   Smartphone,
+  Trash2,
 } from 'lucide-react';
 import { AVATAR_OPTIONS, CartoonAvatar, type AvatarId } from './CartoonAvatars';
 import type { Player } from '../data/gameData';
@@ -33,6 +34,7 @@ interface LiveRoomModalProps {
   onJoinAsPlayer: (code: string, name: string, avatarId: AvatarId) => Promise<void>;
   onJoinAsTv: (code: string) => Promise<void>;
   onToggleAllowPlayerActions: () => void;
+  onRemovePlayer?: (id: string) => void;
   onLeaveRoom: () => void;
 }
 
@@ -53,6 +55,7 @@ export function LiveRoomModal({
   onJoinAsPlayer,
   onJoinAsTv,
   onToggleAllowPlayerActions,
+  onRemovePlayer,
   onLeaveRoom,
 }: LiveRoomModalProps) {
   const [tab, setTab] = useState<'host' | 'player' | 'tv'>(initialTab);
@@ -61,12 +64,14 @@ export function LiveRoomModal({
   const [avatarId, setAvatarId] = useState<AvatarId>(AVATAR_OPTIONS[0].id);
   const [copiedTarget, setCopiedTarget] = useState<'code' | 'player' | 'tv' | null>(null);
   const [localError, setLocalError] = useState('');
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
       setTab(initialTab);
       if (initialJoinCode) setJoinCode(initialJoinCode);
       setLocalError('');
+      setConfirmRemoveId(null);
     }
   }, [isOpen, initialJoinCode, initialTab]);
 
@@ -262,19 +267,67 @@ export function LiveRoomModal({
                 </span>
               </div>
               <div className="flex flex-wrap gap-2">
-                {players.map((p) => (
-                  <div
-                    key={p.id}
-                    className={`rounded-xl border-2 border-[#3B261D] px-2.5 py-1 flex items-center gap-1.5 ${
-                      p.id === myPlayerId ? 'bg-[#E6B33D]/40' : 'bg-[#FFF9EE]'
-                    }`}
-                  >
-                    <CartoonAvatar avatarId={p.avatarId} size={24} />
-                    <span className="text-xs font-bold text-[#3B261D] truncate max-w-[110px]">
-                      {p.name}
-                    </span>
-                  </div>
-                ))}
+                {players.map((p) => {
+                  const canRemove =
+                    (role === 'moderator' || role === 'tv') &&
+                    Boolean(onRemovePlayer) &&
+                    players.length > 2;
+                  const confirming = canRemove && confirmRemoveId === p.id;
+                  return (
+                    <div
+                      key={p.id}
+                      className={`rounded-xl border-2 border-[#3B261D] px-2.5 py-1 flex items-center gap-1.5 ${
+                        p.id === myPlayerId ? 'bg-[#E6B33D]/40' : 'bg-[#FFF9EE]'
+                      }`}
+                    >
+                      <CartoonAvatar avatarId={p.avatarId} size={24} />
+                      <span className="text-xs font-bold text-[#3B261D] truncate max-w-[110px]">
+                        {p.name}
+                      </span>
+                      {canRemove && (
+                        confirming ? (
+                          <div className="flex items-center gap-1 ml-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setConfirmRemoveId(null);
+                                onRemovePlayer?.(p.id);
+                              }}
+                              aria-label={`${p.name} ඉවත් කිරීම තහවුරු කරන්න`}
+                              className="bg-[#C85A32] hover:bg-[#b54e29] text-[#FFF9EE] rounded-md px-1.5 py-0.5 text-[10px] font-extrabold font-sinhala cursor-pointer"
+                            >
+                              ඉවත්
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sound.playClick();
+                                setConfirmRemoveId(null);
+                              }}
+                              aria-label="අවලංගු කරන්න"
+                              className="bg-[#FBF3E4] hover:bg-[#E6B33D]/40 text-[#3B261D] rounded-md p-0.5 cursor-pointer"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              sound.playClick();
+                              setConfirmRemoveId(p.id);
+                            }}
+                            aria-label={`${p.name} ඉවත් කරන්න`}
+                            title={`${p.name} ඉවත් කරන්න`}
+                            className="ml-0.5 text-[#C85A32]/75 hover:text-[#C85A32] p-0.5 rounded-md hover:bg-[#C85A32]/15 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
 

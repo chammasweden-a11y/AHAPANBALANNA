@@ -9,8 +9,8 @@ export const MAIN_MENU_PLAYLIST = [
   'Z-kOzQ7zHgE',
 ] as const;
 
-const NORMAL_VOLUME = 7;
-const DUCKED_VOLUME = 2;
+const NORMAL_VOLUME = 18;
+const DUCKED_VOLUME = 6;
 
 interface YTPlayer {
   playVideo: () => void;
