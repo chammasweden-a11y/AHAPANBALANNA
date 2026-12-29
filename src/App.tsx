@@ -628,7 +628,7 @@ export default function App() {
 
   // Lobby Handlers (Moderator / Local)
   const handleAddPlayer = () => {
-    if (!isModerator || players.length >= 8) return;
+    if (!canManagePlayers || players.length >= 8) return;
     sound.playClick();
     mutateRoom((current) => {
       if (current.players.length >= 8) return null;
@@ -652,22 +652,28 @@ export default function App() {
   };
 
   const handleRemovePlayer = (id: string) => {
-    if (!canManagePlayers || players.length <= 2) return;
+    const minAllowed = screen === 'LOBBY' ? 0 : 2;
+    if (!canManagePlayers || players.length <= minAllowed) return;
     sound.playClick();
     setConfirmRemovePlayerId(null);
+    setLobbyError('');
     mutateRoom((current) => {
+      const minCurrentAllowed = current.screen === 'LOBBY' ? 0 : 2;
       const removedIdx = current.players.findIndex((p) => p.id === id);
-      if (removedIdx < 0 || current.players.length <= 2) return null;
+      if (removedIdx < 0 || current.players.length <= minCurrentAllowed) return null;
 
       const nextPlayers = current.players.filter((p) => p.id !== id);
       const oldLen = current.players.length;
-      const oldSafeTurn = ((current.currentTurnIndex % oldLen) + oldLen) % oldLen;
+      const oldSafeTurn = oldLen > 0 ? ((current.currentTurnIndex % oldLen) + oldLen) % oldLen : 0;
 
-      let nextTurnIndex = oldSafeTurn;
-      if (removedIdx < oldSafeTurn) {
-        nextTurnIndex = oldSafeTurn - 1;
-      } else if (removedIdx === oldSafeTurn) {
-        nextTurnIndex = oldSafeTurn % nextPlayers.length;
+      let nextTurnIndex = 0;
+      if (nextPlayers.length > 0) {
+        nextTurnIndex = oldSafeTurn;
+        if (removedIdx < oldSafeTurn) {
+          nextTurnIndex = oldSafeTurn - 1;
+        } else if (removedIdx === oldSafeTurn) {
+          nextTurnIndex = oldSafeTurn % nextPlayers.length;
+        }
       }
 
       let nextActiveModal = current.activeModal;
@@ -733,7 +739,7 @@ export default function App() {
   };
 
   const handleUpdatePlayerName = (id: string, name: string) => {
-    if (!isModerator) return;
+    if (!canManagePlayers) return;
     mutateRoom((current) => ({
       ...current,
       players: current.players.map((p) => (p.id === id ? { ...p, name } : p)),
@@ -742,7 +748,7 @@ export default function App() {
   };
 
   const handleUpdatePlayerAvatar = (id: string, avatarId: AvatarId) => {
-    if (!isModerator) return;
+    if (!canManagePlayers) return;
     sound.playClick();
     mutateRoom((current) => ({
       ...current,
@@ -1881,7 +1887,7 @@ export default function App() {
                       <span className="text-sm font-extrabold text-[#3B261D] font-sinhala">
                         ක්‍රීඩකයන් ({players.length}/8)
                       </span>
-                      {isModerator && (
+                      {canManagePlayers && (
                         <button
                           type="button"
                           onClick={() => {
@@ -1896,73 +1902,85 @@ export default function App() {
                       )}
                     </div>
 
-                    <div className="flex flex-wrap gap-1.5">
-                      {players.map((p) => (
-                        <div
-                          key={p.id}
-                          className={`border-2 border-[#3B261D] rounded-xl px-2.5 py-1 flex items-center gap-1.5 ${
-                            p.id === myPlayerId ? 'bg-[#E6B33D]/50' : 'bg-[#FFF9EE]'
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (!isModerator) return;
-                              sound.playClick();
-                              setShowPlayerDrawer(true);
-                            }}
-                            className={`flex items-center gap-1.5 ${
-                              isModerator ? 'cursor-pointer' : 'cursor-default'
+                    {players.length === 0 ? (
+                      <p className="text-xs sm:text-sm font-bold text-[#3B261D]/70 font-sinhala py-1">
+                        තවම ක්‍රීඩකයන් නැත — ක්‍රීඩකයන් එක් කරන්න හෝ දුරකථනයෙන් එක්වන්න.
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {players.map((p) => (
+                          <div
+                            key={p.id}
+                            className={`border-2 border-[#3B261D] rounded-xl px-2.5 py-1 flex items-center gap-1.5 ${
+                              p.id === myPlayerId ? 'bg-[#E6B33D]/50' : 'bg-[#FFF9EE]'
                             }`}
                           >
-                            <CartoonAvatar avatarId={p.avatarId} size={26} />
-                            <span className="text-xs sm:text-sm font-bold text-[#3B261D] truncate max-w-[95px]">
-                              {p.name}
-                            </span>
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!canManagePlayers) return;
+                                sound.playClick();
+                                setShowPlayerDrawer(true);
+                              }}
+                              className={`flex items-center gap-1.5 ${
+                                canManagePlayers ? 'cursor-pointer' : 'cursor-default'
+                              }`}
+                            >
+                              <CartoonAvatar avatarId={p.avatarId} size={26} />
+                              <span className="text-xs sm:text-sm font-bold text-[#3B261D] truncate max-w-[95px]">
+                                {p.name}
+                              </span>
+                            </button>
 
-                          {canManagePlayers && !isModerator && players.length > 2 && (
-                            confirmRemovePlayerId === p.id ? (
-                              <div className="flex items-center gap-1 ml-0.5">
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemovePlayer(p.id)}
-                                  aria-label={`${p.name} ඉවත් කිරීම තහවුරු කරන්න`}
-                                  className="bg-[#C85A32] hover:bg-[#b54e29] text-[#FFF9EE] rounded-md px-1.5 py-0.5 text-[10px] font-extrabold font-sinhala cursor-pointer"
-                                >
-                                  ඉවත්
-                                </button>
+                            {canManagePlayers && (
+                              confirmRemovePlayerId === p.id ? (
+                                <div className="flex items-center gap-1 ml-0.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemovePlayer(p.id)}
+                                    aria-label={`${p.name} ඉවත් කිරීම තහවුරු කරන්න`}
+                                    className="bg-[#C85A32] hover:bg-[#b54e29] text-[#FFF9EE] rounded-md px-1.5 py-0.5 text-[10px] font-extrabold font-sinhala cursor-pointer"
+                                  >
+                                    ඉවත්
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      sound.playClick();
+                                      setConfirmRemovePlayerId(null);
+                                    }}
+                                    aria-label="අවලංගු කරන්න"
+                                    className="bg-[#FBF3E4] hover:bg-[#E6B33D]/40 text-[#3B261D] rounded-md p-0.5 cursor-pointer"
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              ) : (
                                 <button
                                   type="button"
                                   onClick={() => {
                                     sound.playClick();
-                                    setConfirmRemovePlayerId(null);
+                                    setConfirmRemovePlayerId(p.id);
                                   }}
-                                  aria-label="අවලංගු කරන්න"
-                                  className="bg-[#FBF3E4] hover:bg-[#E6B33D]/40 text-[#3B261D] rounded-md p-0.5 cursor-pointer"
+                                  aria-label={`${p.name} ඉවත් කරන්න`}
+                                  title={`${p.name} ඉවත් කරන්න`}
+                                  className="text-[#C85A32]/75 hover:text-[#C85A32] p-0.5 rounded-md hover:bg-[#C85A32]/15 cursor-pointer"
                                 >
-                                  <X className="w-3 h-3" />
+                                  <Trash2 className="w-3.5 h-3.5" />
                                 </button>
-                              </div>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  sound.playClick();
-                                  setConfirmRemovePlayerId(p.id);
-                                }}
-                                aria-label={`${p.name} ඉවත් කරන්න`}
-                                title={`${p.name} ඉවත් කරන්න`}
-                                className="text-[#C85A32]/75 hover:text-[#C85A32] p-0.5 rounded-md hover:bg-[#C85A32]/15 cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )
-                          )}
-                        </div>
-                      ))}
-                    </div>
+                              )
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
+
+                  {lobbyError && (
+                    <p className="text-xs sm:text-sm font-bold text-[#C85A32] font-sinhala text-center">
+                      {lobbyError}
+                    </p>
+                  )}
 
                   {/* Primary Start CTA or Waiting Banner */}
                   {isModerator ? (
@@ -2042,8 +2060,8 @@ export default function App() {
                 </div>
               </section>
 
-              {/* Player Setup Section (Moderator/Local) OR Live Room Waiting Panel (Player/TV) */}
-              {isModerator ? (
+              {/* Player Setup Section (Moderator/Local/TV) OR Live Room Waiting Panel (Joined Player) */}
+              {canManagePlayers ? (
                 <section className="retro-card rounded-3xl p-5 sm:p-7">
                   <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
                     <div>
@@ -2072,34 +2090,40 @@ export default function App() {
                     </p>
                   )}
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {players.map((player, index) => (
-                      <div
-                        key={player.id}
-                        className="bg-[#FBF3E4] border-2 border-[#3B261D] rounded-2xl p-4 flex flex-col gap-3.5"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <CartoonAvatar avatarId={player.avatarId} size={58} className="shrink-0" />
+                  {players.length === 0 ? (
+                    <div className="bg-[#FBF3E4] border-2 border-dashed border-[#3B261D]/45 rounded-2xl p-6 text-center">
+                      <p className="text-sm sm:text-base font-bold text-[#3B261D]/75 font-sinhala">
+                        තවම ක්‍රීඩකයන් නැත. ඉහත &ldquo;ක්‍රීඩකයෙක් එක් කරන්න&rdquo; ඔබන්න හෝ ක්‍රීඩකයන්ට Room Code එකෙන් එක්වීමට දෙන්න.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {players.map((player, index) => (
+                        <div
+                          key={player.id}
+                          className="bg-[#FBF3E4] border-2 border-[#3B261D] rounded-2xl p-4 flex flex-col gap-3.5"
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <CartoonAvatar avatarId={player.avatarId} size={58} className="shrink-0" />
 
-                          <div className="flex-1 min-w-0">
-                            <label
-                              htmlFor={`player-name-${player.id}`}
-                              className="block text-xs font-bold text-[#3B261D]/70 font-sinhala mb-1"
-                            >
-                              ක්‍රීඩක {index + 1}
-                            </label>
-                            <input
-                              id={`player-name-${player.id}`}
-                              type="text"
-                              value={player.name}
-                              maxLength={20}
-                              onChange={(e) => handleUpdatePlayerName(player.id, e.target.value)}
-                              placeholder={`ක්‍රීඩක ${index + 1}`}
-                              className="w-full bg-[#FFF9EE] border-2 border-[#3B261D] rounded-xl px-3 py-2 font-bold text-[#3B261D] focus:outline-none focus:ring-2 focus:ring-[#C85A32]"
-                            />
-                          </div>
+                            <div className="flex-1 min-w-0">
+                              <label
+                                htmlFor={`player-name-${player.id}`}
+                                className="block text-xs font-bold text-[#3B261D]/70 font-sinhala mb-1"
+                              >
+                                ක්‍රීඩක {index + 1}
+                              </label>
+                              <input
+                                id={`player-name-${player.id}`}
+                                type="text"
+                                value={player.name}
+                                maxLength={20}
+                                onChange={(e) => handleUpdatePlayerName(player.id, e.target.value)}
+                                placeholder={`ක්‍රීඩක ${index + 1}`}
+                                className="w-full bg-[#FFF9EE] border-2 border-[#3B261D] rounded-xl px-3 py-2 font-bold text-[#3B261D] focus:outline-none focus:ring-2 focus:ring-[#C85A32]"
+                              />
+                            </div>
 
-                          {players.length > 2 && (
                             <button
                               type="button"
                               onClick={() => handleRemovePlayer(player.id)}
@@ -2108,52 +2132,65 @@ export default function App() {
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
-                          )}
-                        </div>
+                          </div>
 
-                        {/* 10-Character Selector Grid (5x2) */}
-                        <div>
-                          <p className="text-xs font-bold text-[#3B261D]/70 font-sinhala mb-2">
-                            චරිතය තෝරන්න:
-                          </p>
-                          <div className="grid grid-cols-5 gap-1.5">
-                            {AVATAR_OPTIONS.map((av) => {
-                              const selected = player.avatarId === av.id;
-                              return (
-                                <button
-                                  key={av.id}
-                                  type="button"
-                                  onClick={() => handleUpdatePlayerAvatar(player.id, av.id)}
-                                  title={av.label}
-                                  aria-label={av.label}
-                                  className={`p-1 gap-0.5 rounded-xl border-2 transition-transform cursor-pointer flex flex-col items-center ${
-                                    selected
-                                      ? 'bg-[#E6B33D] border-[#3B261D] scale-105 shadow-[0_2px_0_#3B261D]'
-                                      : 'bg-[#FFF9EE] border-[#3B261D]/25 hover:border-[#3B261D]'
-                                  }`}
-                                >
-                                  <CartoonAvatar avatarId={av.id} size={44} />
-                                </button>
-                              );
-                            })}
+                          {/* 10-Character Selector Grid (5x2) */}
+                          <div>
+                            <p className="text-xs font-bold text-[#3B261D]/70 font-sinhala mb-2">
+                              චරිතය තෝරන්න:
+                            </p>
+                            <div className="grid grid-cols-5 gap-1.5">
+                              {AVATAR_OPTIONS.map((av) => {
+                                const selected = player.avatarId === av.id;
+                                return (
+                                  <button
+                                    key={av.id}
+                                    type="button"
+                                    onClick={() => handleUpdatePlayerAvatar(player.id, av.id)}
+                                    title={av.label}
+                                    aria-label={av.label}
+                                    className={`p-1 gap-0.5 rounded-xl border-2 transition-transform cursor-pointer flex flex-col items-center ${
+                                      selected
+                                        ? 'bg-[#E6B33D] border-[#3B261D] scale-105 shadow-[0_2px_0_#3B261D]'
+                                        : 'bg-[#FFF9EE] border-[#3B261D]/25 hover:border-[#3B261D]'
+                                    }`}
+                                  >
+                                    <CartoonAvatar avatarId={av.id} size={44} />
+                                  </button>
+                                );
+                              })}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  )}
 
-                  <div className="mt-7 flex justify-center">
-                    <button
-                      type="button"
-                      onClick={handleStartGame}
-                      className="retro-btn bg-[#C85A32] hover:bg-[#b54e29] text-[#FFF9EE] px-10 py-4 rounded-2xl text-xl sm:text-2xl font-extrabold flex items-center gap-3 cursor-pointer"
-                    >
-                      <Play className="w-6 h-6 fill-current" />
-                      <span className="font-display">Start Game</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-sinhala">ක්‍රීඩාව අරඹන්න</span>
-                    </button>
-                  </div>
+                  {isModerator ? (
+                    <div className="mt-7 flex justify-center">
+                      <button
+                        type="button"
+                        onClick={handleStartGame}
+                        className="retro-btn bg-[#C85A32] hover:bg-[#b54e29] text-[#FFF9EE] px-10 py-4 rounded-2xl text-xl sm:text-2xl font-extrabold flex items-center gap-3 cursor-pointer"
+                      >
+                        <Play className="w-6 h-6 fill-current" />
+                        <span className="font-display">Start Game</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-sinhala">ක්‍රීඩාව අරඹන්න</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="mt-6 bg-[#E6B33D]/30 border-2 border-[#3B261D] rounded-2xl px-5 py-4 text-center">
+                      <p className="font-extrabold text-base sm:text-lg text-[#3B261D] font-sinhala">
+                        පාලක විසින් තරගය අරඹන තෙක් රැඳී සිටින්න...
+                      </p>
+                      {roomCode && (
+                        <p className="text-xs font-bold text-[#C85A32] font-display tracking-wider mt-1">
+                          ROOM CODE: {roomCode}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </section>
               ) : (
                 <section className="retro-card rounded-3xl p-5 sm:p-7 space-y-5">
@@ -2475,6 +2512,7 @@ export default function App() {
         role={role}
         roomCode={roomCode}
         players={players}
+        minPlayers={screen === 'LOBBY' ? 0 : 2}
         myPlayerId={myPlayerId}
         allowPlayerDeviceActions={allowPlayerDeviceActions}
         initialJoinCode={liveRoomInitialCode}
@@ -2503,6 +2541,8 @@ export default function App() {
       <PlayerDrawerModal
         isOpen={showPlayerDrawer}
         players={players}
+        minPlayers={screen === 'LOBBY' ? 0 : 2}
+        canStart={isModerator}
         errorMessage={lobbyError}
         onClose={() => setShowPlayerDrawer(false)}
         onAddPlayer={handleAddPlayer}
@@ -2598,7 +2638,11 @@ export default function App() {
       {demoDuelState && (
         <DuelModal
           state={demoDuelState}
-          players={players}
+          players={
+            players.length > 0
+              ? players
+              : [{ id: 'p-1', name: 'ක්‍රීඩක 1', avatarId: '01-sunil', score: 0 }]
+          }
           tvMode={isTvMode}
           isModerator={true}
           canPlayerInteract={true}
@@ -2618,7 +2662,11 @@ export default function App() {
       {demoMuttiState && (
         <KanaMuttiModal
           state={demoMuttiState}
-          players={players}
+          players={
+            players.length > 0
+              ? players
+              : [{ id: 'p-1', name: 'ක්‍රීඩක 1', avatarId: '01-sunil', score: 0 }]
+          }
           tvMode={isTvMode}
           isModerator={true}
           canPlayerInteract={true}

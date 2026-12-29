@@ -23,6 +23,7 @@ interface LiveRoomModalProps {
   role: ClientRole;
   roomCode: string | null;
   players: Player[];
+  minPlayers?: number;
   myPlayerId: string | null;
   allowPlayerDeviceActions: boolean;
   initialJoinCode?: string;
@@ -44,6 +45,7 @@ export function LiveRoomModal({
   role,
   roomCode,
   players,
+  minPlayers = 0,
   myPlayerId,
   allowPlayerDeviceActions,
   initialJoinCode = '',
@@ -267,11 +269,16 @@ export function LiveRoomModal({
                 </span>
               </div>
               <div className="flex flex-wrap gap-2">
-                {players.map((p) => {
+                {players.length === 0 ? (
+                  <p className="text-xs font-bold text-[#3B261D]/70 font-sinhala">
+                    තවම ක්‍රීඩකයන් නැත.
+                  </p>
+                ) : (
+                  players.map((p) => {
                   const canRemove =
                     (role === 'moderator' || role === 'tv') &&
                     Boolean(onRemovePlayer) &&
-                    players.length > 2;
+                    players.length > minPlayers;
                   const confirming = canRemove && confirmRemoveId === p.id;
                   return (
                     <div
@@ -327,7 +334,8 @@ export function LiveRoomModal({
                       )}
                     </div>
                   );
-                })}
+                })
+                )}
               </div>
             </div>
 

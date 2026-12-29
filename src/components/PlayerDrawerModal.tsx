@@ -6,6 +6,8 @@ import { sound } from '../utils/sound';
 interface PlayerDrawerModalProps {
   isOpen: boolean;
   players: Player[];
+  minPlayers?: number;
+  canStart?: boolean;
   errorMessage?: string;
   onClose: () => void;
   onAddPlayer: () => void;
@@ -18,6 +20,8 @@ interface PlayerDrawerModalProps {
 export function PlayerDrawerModal({
   isOpen,
   players,
+  minPlayers = 0,
+  canStart = true,
   errorMessage,
   onClose,
   onAddPlayer,
@@ -92,7 +96,14 @@ export function PlayerDrawerModal({
 
         {/* Scrollable Player List inside Drawer */}
         <div className="mt-4 flex-1 min-h-0 overflow-y-auto space-y-3 pr-1">
-          {players.map((player, index) => (
+          {players.length === 0 ? (
+            <div className="bg-[#FBF3E4] border-2 border-dashed border-[#3B261D]/45 rounded-2xl p-6 text-center">
+              <p className="text-sm font-bold text-[#3B261D]/75 font-sinhala">
+                තවම ක්‍රීඩකයන් නැත — ඉහත &ldquo;එක් කරන්න&rdquo; ඔබන්න.
+              </p>
+            </div>
+          ) : (
+            players.map((player, index) => (
             <div
               key={player.id}
               className="bg-[#FBF3E4] border-2 border-[#3B261D] rounded-2xl p-3.5 flex flex-col gap-3"
@@ -118,7 +129,7 @@ export function PlayerDrawerModal({
                   />
                 </div>
 
-                {players.length > 2 && (
+                {players.length > minPlayers && (
                   <button
                     type="button"
                     onClick={() => onRemovePlayer(player.id)}
@@ -152,7 +163,8 @@ export function PlayerDrawerModal({
                 })}
               </div>
             </div>
-          ))}
+            ))
+          )}
         </div>
 
         {/* Footer Actions */}
@@ -168,19 +180,27 @@ export function PlayerDrawerModal({
             හරි
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onStartGame();
-            }}
-            className="retro-btn flex-1 bg-[#C85A32] hover:bg-[#b54e29] text-[#FFF9EE] px-5 py-3 rounded-2xl font-extrabold text-base flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <Play className="w-5 h-5 fill-current" />
-            <span className="font-display">Start Game</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-sinhala">අරඹන්න</span>
-          </button>
+          {canStart ? (
+            <button
+              type="button"
+              onClick={() => {
+                if (players.length >= 2) {
+                  onClose();
+                }
+                onStartGame();
+              }}
+              className="retro-btn flex-1 bg-[#C85A32] hover:bg-[#b54e29] text-[#FFF9EE] px-5 py-3 rounded-2xl font-extrabold text-base flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Play className="w-5 h-5 fill-current" />
+              <span className="font-display">Start Game</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-sinhala">අරඹන්න</span>
+            </button>
+          ) : (
+            <p className="flex-1 text-right text-xs font-bold text-[#C85A32] font-sinhala">
+              පාලක විසින් තරගය අරඹනු ඇත
+            </p>
+          )}
         </div>
       </aside>
     </div>
