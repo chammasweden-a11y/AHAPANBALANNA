@@ -15,6 +15,7 @@ import {
   Radio,
   LogOut,
   Music,
+  SkipForward,
 } from 'lucide-react';
 import {
   AVATAR_OPTIONS,
@@ -22,7 +23,7 @@ import {
   VerandaBackdrop,
   type AvatarId,
 } from './components/CartoonAvatars';
-import { BackgroundMusic } from './components/BackgroundMusic';
+import { BackgroundMusic, MAIN_MENU_PLAYLIST } from './components/BackgroundMusic';
 import { ConfettiOverlay } from './components/ConfettiOverlay';
 import { SpinningWheel } from './components/SpinningWheel';
 import { TriviaModal } from './components/TriviaModal';
@@ -51,9 +52,12 @@ import {
 import {
   createLiveRoom,
   fetchLiveRoom,
+  fetchLiveRoomFresh,
   getOrCreateClientId,
   joinRoomAsPlayer,
   normalizeRoomCode,
+  reconnectRealtimeDb,
+  resumeRealtimeDb,
   subscribeToRoom,
   updateRoomTransaction,
   type ClientRole,
@@ -186,6 +190,7 @@ export default function App() {
 
   const [muted, setMuted] = useState<boolean>(false);
   const [musicEnabled, setMusicEnabled] = useState<boolean>(true);
+  const [musicTrackIndex, setMusicTrackIndex] = useState<number>(0);
   const [lobbyError, setLobbyError] = useState<string>('');
   const [isTvMode, setIsTvMode] = useState<boolean>(false);
   const [showQuickInfo, setShowQuickInfo] = useState<boolean>(false);
@@ -250,29 +255,109 @@ export default function App() {
     lastConfettiCountRef.current = roomState.confettiCount;
   }, [roomState.confettiCount]);
 
+  const remoteRoomRef = useRef<SyncedRoomState | null>(remoteRoom);
+  remoteRoomRef.current = remoteRoom;
+  const lastSnapshotAtRef = useRef<number>(Date.now());
+  const snapshotSeqRef = useRef<number>(0);
+  const syncInFlightRef = useRef<boolean>(false);
+
+  const applyServerSnapshot = (next: SyncedRoomState | null) => {
+    snapshotSeqRef.current += 1;
+    if (!next) {
+      setLiveRoomError('සජීවී කාමරය වසා ඇත හෝ හමු නොවීය.');
+      setRole('local');
+      setRoomCode(null);
+      setRemoteRoom(null);
+      setMyPlayerId(null);
+      return;
+    }
+    lastSnapshotAtRef.current = Date.now();
+    setRemoteRoom(next);
+  };
+
+  const syncRoomFromServer = async (forceReconnectOnDrift = false) => {
+    if (role === 'local' || !roomCode || syncInFlightRef.current) return;
+    syncInFlightRef.current = true;
+    const seqAtStart = snapshotSeqRef.current;
+    try {
+      const result = await fetchLiveRoomFresh(roomCode);
+      // If a real-time onValue or transaction commit landed while fetch was in-flight, keep it
+      if (snapshotSeqRef.current !== seqAtStart) return;
+      if (result.status === 'not_found') {
+        applyServerSnapshot(null);
+        return;
+      }
+      if (result.status === 'ok') {
+        const current = remoteRoomRef.current;
+        const drifted =
+          !current ||
+          result.room.updatedAt !== current.updatedAt ||
+          result.room.activeModal?.type !== current.activeModal?.type ||
+          result.room.screen !== current.screen ||
+          result.room.currentTurnIndex !== current.currentTurnIndex ||
+          result.room.roundPopup !== current.roundPopup;
+        if (drifted) {
+          applyServerSnapshot(result.room);
+          if (forceReconnectOnDrift) {
+            reconnectRealtimeDb();
+          }
+        } else {
+          lastSnapshotAtRef.current = Date.now();
+        }
+      }
+    } finally {
+      syncInFlightRef.current = false;
+    }
+  };
+
+  const syncRoomFromServerRef = useRef(syncRoomFromServer);
+  syncRoomFromServerRef.current = syncRoomFromServer;
+
   // Subscribe to Firebase RTDB room whenever connected
   useEffect(() => {
     if (role === 'local' || !roomCode) return;
 
+    lastSnapshotAtRef.current = Date.now();
+    resumeRealtimeDb();
+
     const unsubscribe = subscribeToRoom(
       roomCode,
       (next) => {
-        if (!next) {
-          setLiveRoomError('සජීවී කාමරය වසා ඇත හෝ හමු නොවීය.');
-          setRole('local');
-          setRoomCode(null);
-          setRemoteRoom(null);
-          setMyPlayerId(null);
-          return;
-        }
-        setRemoteRoom(next);
+        applyServerSnapshot(next);
       },
       () => {
         setLiveRoomError('Firebase සම්බන්ධතාවයේ දෝෂයක් ඇතිවිය.');
+        void syncRoomFromServerRef.current(true);
       }
     );
 
-    return () => unsubscribe();
+    const handleWakeOrOnline = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      resumeRealtimeDb();
+      void syncRoomFromServerRef.current(true);
+    };
+
+    window.addEventListener('focus', handleWakeOrOnline);
+    window.addEventListener('pageshow', handleWakeOrOnline);
+    window.addEventListener('online', handleWakeOrOnline);
+    document.addEventListener('visibilitychange', handleWakeOrOnline);
+
+    // Lightweight drift guard: recovers if a mobile WebSocket silently stalls mid-turn
+    const intervalId = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (Date.now() - lastSnapshotAtRef.current >= 3200) {
+        void syncRoomFromServerRef.current(true);
+      }
+    }, 3500);
+
+    return () => {
+      unsubscribe();
+      window.removeEventListener('focus', handleWakeOrOnline);
+      window.removeEventListener('pageshow', handleWakeOrOnline);
+      window.removeEventListener('online', handleWakeOrOnline);
+      document.removeEventListener('visibilitychange', handleWakeOrOnline);
+      window.clearInterval(intervalId);
+    };
   }, [role, roomCode]);
 
   // Handle ?room=XXXX&role=player|tv invite URLs or returning session on initial load
@@ -351,7 +436,14 @@ export default function App() {
     if (role === 'local') {
       setLocalRoom((prev) => updater(prev) ?? prev);
     } else if (roomCode) {
-      void updateRoomTransaction(roomCode, updater);
+      void updateRoomTransaction(roomCode, updater).then((committed) => {
+        if (committed) {
+          applyServerSnapshot(committed);
+        } else {
+          // If transaction aborted (e.g. another device already cleared the modal), snap to server state
+          void syncRoomFromServerRef.current(true);
+        }
+      });
     }
   };
 
@@ -475,6 +567,22 @@ export default function App() {
     const next = !musicEnabled;
     setMusicEnabled(next);
     if (next && muted) {
+      setMuted(false);
+      sound.setMuted(false);
+    }
+    sound.playClick();
+  };
+
+  const handleNextTrackAuto = () => {
+    setMusicTrackIndex((prev) => (prev + 1) % MAIN_MENU_PLAYLIST.length);
+  };
+
+  const handleSkipMusicTrack = () => {
+    setMusicTrackIndex((prev) => (prev + 1) % MAIN_MENU_PLAYLIST.length);
+    if (!musicEnabled) {
+      setMusicEnabled(true);
+    }
+    if (muted) {
       setMuted(false);
       sound.setMuted(false);
     }
@@ -1404,6 +1512,8 @@ export default function App() {
           demoDuelState !== null ||
           demoMuttiState !== null
         }
+        trackIndex={musicTrackIndex}
+        onNextTrack={handleNextTrackAuto}
       />
       <ConfettiOverlay trigger={confettiTrigger} />
       <BlueWaterSplashOverlay active={isBlueWaterSplashed} />
@@ -1481,26 +1591,41 @@ export default function App() {
           )}
 
           {role !== 'player' && screen === 'LOBBY' && (
-            <button
-              type="button"
-              onClick={toggleMusic}
-              aria-pressed={musicEnabled && !muted}
-              aria-label={musicEnabled ? 'පසුබිම් සංගීතය නවත්වන්න' : 'පසුබිම් සංගීතය වාදනය කරන්න'}
-              className={`retro-btn px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-                musicEnabled && !muted
-                  ? 'bg-[#E6B33D]/45 hover:bg-[#E6B33D]/65 text-[#3B261D]'
-                  : 'bg-[#FFF9EE] hover:bg-[#E6B33D]/30 text-[#3B261D]'
-              }`}
-            >
-              <Music
-                className={`w-4 h-4 ${
-                  musicEnabled && !muted ? 'text-[#C85A32]' : 'text-[#3B261D]/45'
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={toggleMusic}
+                aria-pressed={musicEnabled && !muted}
+                aria-label={musicEnabled ? 'පසුබිම් සංගීතය නවත්වන්න' : 'පසුබිම් සංගීතය වාදනය කරන්න'}
+                className={`retro-btn px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                  musicEnabled && !muted
+                    ? 'bg-[#E6B33D]/45 hover:bg-[#E6B33D]/65 text-[#3B261D]'
+                    : 'bg-[#FFF9EE] hover:bg-[#E6B33D]/30 text-[#3B261D]'
                 }`}
-              />
-              <span className="font-display">
-                {musicEnabled && !muted ? 'Music On' : 'Music Off'}
-              </span>
-            </button>
+              >
+                <Music
+                  className={`w-4 h-4 ${
+                    musicEnabled && !muted ? 'text-[#C85A32]' : 'text-[#3B261D]/45'
+                  }`}
+                />
+                <span className="font-display">
+                  {musicEnabled && !muted ? 'Music On' : 'Music Off'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleSkipMusicTrack}
+                aria-label={`ඊළඟ ගීතය (${musicTrackIndex + 1}/${MAIN_MENU_PLAYLIST.length})`}
+                title={`ඊළඟ ගීතය (${musicTrackIndex + 1}/${MAIN_MENU_PLAYLIST.length})`}
+                className="retro-btn bg-[#FFF9EE] hover:bg-[#E6B33D]/30 text-[#3B261D] px-3 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              >
+                <SkipForward className="w-4 h-4 text-[#C85A32]" />
+                <span className="font-display tabular-nums">
+                  {musicTrackIndex + 1}/{MAIN_MENU_PLAYLIST.length}
+                </span>
+              </button>
+            </div>
           )}
 
           {role !== 'player' && (

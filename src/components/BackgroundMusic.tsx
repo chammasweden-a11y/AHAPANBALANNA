@@ -1,8 +1,16 @@
 import { useEffect, useRef } from 'react';
 
-const YOUTUBE_VIDEO_ID = 'EiXgsMntRw4';
-const NORMAL_VOLUME = 4;
-const DUCKED_VOLUME = 1;
+export const MAIN_MENU_PLAYLIST = [
+  'MCajcvbpxIQ',
+  'Za4Q8y97_qs',
+  'Kk7kU8r8ZwQ',
+  'TyU0Zx2aIvo',
+  'hflV-i_eSUs',
+  'Z-kOzQ7zHgE',
+] as const;
+
+const NORMAL_VOLUME = 7;
+const DUCKED_VOLUME = 2;
 
 interface YTPlayer {
   playVideo: () => void;
@@ -11,6 +19,8 @@ interface YTPlayer {
   unMute: () => void;
   setVolume: (volume: number) => void;
   getPlayerState: () => number;
+  loadVideoById?: (videoId: string) => void;
+  cueVideoById?: (videoId: string) => void;
   destroy: () => void;
 }
 
@@ -48,13 +58,27 @@ interface BackgroundMusicProps {
   enabled: boolean;
   muted: boolean;
   ducked: boolean;
+  trackIndex: number;
+  onNextTrack: () => void;
 }
 
-export function BackgroundMusic({ enabled, muted, ducked }: BackgroundMusicProps) {
+export function BackgroundMusic({
+  enabled,
+  muted,
+  ducked,
+  trackIndex,
+  onNextTrack,
+}: BackgroundMusicProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<YTPlayer | null>(null);
   const readyRef = useRef<boolean>(false);
   const failedRef = useRef<boolean>(false);
+  const errorCountRef = useRef<number>(0);
+
+  const safeTrackIndex =
+    ((trackIndex % MAIN_MENU_PLAYLIST.length) + MAIN_MENU_PLAYLIST.length) %
+    MAIN_MENU_PLAYLIST.length;
+  const loadedTrackRef = useRef<number>(safeTrackIndex);
 
   const shouldPlay = enabled && !muted;
   const targetVolume = ducked ? DUCKED_VOLUME : NORMAL_VOLUME;
@@ -63,6 +87,8 @@ export function BackgroundMusic({ enabled, muted, ducked }: BackgroundMusicProps
   shouldPlayRef.current = shouldPlay;
   const targetVolumeRef = useRef(targetVolume);
   targetVolumeRef.current = targetVolume;
+  const onNextTrackRef = useRef(onNextTrack);
+  onNextTrackRef.current = onNextTrack;
 
   // Initialize YouTube IFrame Player once
   useEffect(() => {
@@ -78,18 +104,18 @@ export function BackgroundMusic({ enabled, muted, ducked }: BackgroundMusicProps
       const targetEl = document.createElement('div');
       hostRef.current.appendChild(targetEl);
 
+      const initialVideoId = MAIN_MENU_PLAYLIST[loadedTrackRef.current];
+
       playerRef.current = new window.YT.Player(targetEl, {
         width: 200,
         height: 200,
-        videoId: YOUTUBE_VIDEO_ID,
+        videoId: initialVideoId,
         host: 'https://www.youtube.com',
         playerVars: {
           autoplay: 1,
           controls: 0,
           disablekb: 1,
           fs: 0,
-          loop: 1,
-          playlist: YOUTUBE_VIDEO_ID,
           modestbranding: 1,
           playsinline: 1,
           rel: 0,
@@ -121,16 +147,13 @@ export function BackgroundMusic({ enabled, muted, ducked }: BackgroundMusicProps
           onStateChange: (event) => {
             if (disposed) return;
             const state = event.data;
-            // 0 = ENDED -> seamless loop fallback
-            if (state === 0 && shouldPlayRef.current) {
-              try {
-                event.target.playVideo();
-              } catch {
-                // Ignore
-              }
+            // 0 = ENDED -> advance cleanly to next song in playlist
+            if (state === 0) {
+              onNextTrackRef.current();
             }
-            // 1 = PLAYING -> enforce current mute/volume state
+            // 1 = PLAYING -> reset consecutive error counter & enforce current mute/volume state
             if (state === 1) {
+              errorCountRef.current = 0;
               try {
                 if (shouldPlayRef.current) {
                   event.target.unMute();
@@ -144,7 +167,12 @@ export function BackgroundMusic({ enabled, muted, ducked }: BackgroundMusicProps
             }
           },
           onError: () => {
-            failedRef.current = true;
+            errorCountRef.current += 1;
+            if (errorCountRef.current < MAIN_MENU_PLAYLIST.length) {
+              onNextTrackRef.current();
+            } else {
+              failedRef.current = true;
+            }
           },
         },
       });
@@ -184,6 +212,29 @@ export function BackgroundMusic({ enabled, muted, ducked }: BackgroundMusicProps
       }
     };
   }, []);
+
+  // Switch song when trackIndex changes
+  useEffect(() => {
+    const player = playerRef.current;
+    if (!player || !readyRef.current) return;
+    if (loadedTrackRef.current === safeTrackIndex) return;
+
+    loadedTrackRef.current = safeTrackIndex;
+    failedRef.current = false;
+    const nextVideoId = MAIN_MENU_PLAYLIST[safeTrackIndex];
+
+    try {
+      if (shouldPlayRef.current) {
+        player.loadVideoById?.(nextVideoId);
+        player.unMute();
+        player.setVolume(targetVolumeRef.current);
+      } else {
+        player.cueVideoById?.(nextVideoId);
+      }
+    } catch {
+      // Ignore transient YouTube API errors
+    }
+  }, [safeTrackIndex]);
 
   // Sync play/pause & ducked volume whenever props change
   useEffect(() => {

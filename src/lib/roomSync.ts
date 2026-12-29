@@ -1,12 +1,14 @@
 import {
   get,
+  goOffline,
+  goOnline,
   onValue,
   ref,
   runTransaction,
   set,
   type Unsubscribe,
 } from 'firebase/database';
-import { db } from './firebase';
+import { app, db } from './firebase';
 import type { AvatarId } from '../components/CartoonAvatars';
 import type {
   DuelPrompt,
@@ -259,6 +261,73 @@ export async function fetchLiveRoom(roomCode: string): Promise<SyncedRoomState |
   return normalizeRoomState(snap.val() as Partial<SyncedRoomState>);
 }
 
+export type FreshRoomFetchResult =
+  | { status: 'ok'; room: SyncedRoomState }
+  | { status: 'not_found' }
+  | { status: 'error' };
+
+/**
+ * Fetches directly over HTTPS (bypassing any stalled RTDB WebSocket on mobile browsers)
+ * to recover if a phone missed an onValue update while locked or on shaky Wi-Fi.
+ */
+export async function fetchLiveRoomFresh(roomCode: string): Promise<FreshRoomFetchResult> {
+  const code = normalizeRoomCode(roomCode);
+  if (!code) return { status: 'not_found' };
+
+  const dbUrl = typeof app.options.databaseURL === 'string'
+    ? app.options.databaseURL.replace(/\/+$/, '')
+    : '';
+
+  if (dbUrl && typeof fetch !== 'undefined') {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId =
+      controller && typeof window !== 'undefined'
+        ? window.setTimeout(() => controller.abort(), 4500)
+        : null;
+    try {
+      const res = await fetch(`${dbUrl}/rooms/${encodeURIComponent(code)}.json`, {
+        method: 'GET',
+        cache: 'no-store',
+        signal: controller?.signal,
+      });
+      if (timeoutId !== null) window.clearTimeout(timeoutId);
+      if (res.ok) {
+        const raw = (await res.json()) as Partial<SyncedRoomState> | null;
+        if (!raw) return { status: 'not_found' };
+        const normalized = normalizeRoomState(raw);
+        return normalized ? { status: 'ok', room: normalized } : { status: 'not_found' };
+      }
+    } catch {
+      if (timeoutId !== null) window.clearTimeout(timeoutId);
+      // Fall through to SDK get() or report network error
+    }
+  }
+
+  try {
+    const room = await fetchLiveRoom(code);
+    return room ? { status: 'ok', room } : { status: 'not_found' };
+  } catch {
+    return { status: 'error' };
+  }
+}
+
+export function resumeRealtimeDb(): void {
+  try {
+    goOnline(db);
+  } catch {
+    // Ignore
+  }
+}
+
+export function reconnectRealtimeDb(): void {
+  try {
+    goOffline(db);
+    goOnline(db);
+  } catch {
+    // Ignore
+  }
+}
+
 export function subscribeToRoom(
   roomCode: string,
   onData: (state: SyncedRoomState | null) => void,
@@ -286,20 +355,25 @@ export async function updateRoomTransaction(
   updater: (current: SyncedRoomState) => SyncedRoomState | null
 ): Promise<SyncedRoomState | null> {
   const code = normalizeRoomCode(roomCode);
+  if (!code) return null;
   const roomRef = ref(db, `rooms/${code}`);
-  const result = await runTransaction(roomRef, (raw) => {
-    const current = normalizeRoomState(raw as Partial<SyncedRoomState> | null);
-    if (!current) return raw;
-    const next = updater(current);
-    if (!next) return; // Abort transaction
-    return {
-      ...next,
-      updatedAt: Date.now(),
-    };
-  });
+  try {
+    const result = await runTransaction(roomRef, (raw) => {
+      const current = normalizeRoomState(raw as Partial<SyncedRoomState> | null);
+      if (!current) return raw;
+      const next = updater(current);
+      if (!next) return; // Abort transaction
+      return {
+        ...next,
+        updatedAt: Math.max(Date.now(), current.updatedAt + 1),
+      };
+    });
 
-  if (!result.committed) return null;
-  return normalizeRoomState(result.snapshot.val() as Partial<SyncedRoomState>);
+    if (!result.committed) return null;
+    return normalizeRoomState(result.snapshot.val() as Partial<SyncedRoomState>);
+  } catch {
+    return null;
+  }
 }
 
 export async function joinRoomAsPlayer(

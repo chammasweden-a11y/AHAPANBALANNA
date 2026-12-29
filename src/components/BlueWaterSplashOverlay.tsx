@@ -38,7 +38,18 @@ export function BlueWaterSplashOverlay({ active }: BlueWaterSplashOverlayProps) 
       setRendered(false);
     }, 1500);
 
-    return () => window.clearTimeout(timeout);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        setWet(false);
+        setRendered(false);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      window.clearTimeout(timeout);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, [active]);
 
   if (!rendered) return null;
