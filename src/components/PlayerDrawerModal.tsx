@@ -45,7 +45,7 @@ export function PlayerDrawerModal({
       {/* Right Side Slide-over Drawer */}
       <aside className="w-full max-w-lg bg-[#FFF9EE] h-full border-l-[4px] border-[#3B261D] shadow-2xl p-5 sm:p-6 flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 pb-4 border-b-2 border-[#3B261D]/15 shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pb-4 border-b-2 border-[#3B261D]/15 shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-xl bg-[#3E8E8C] text-[#FFF9EE] border-2 border-[#3B261D] flex items-center justify-center">
               <Users className="w-5 h-5" />
@@ -157,7 +157,7 @@ export function PlayerDrawerModal({
                           : 'bg-[#FFF9EE] border-[#3B261D]/25 hover:border-[#3B261D]'
                       }`}
                     >
-                      <CartoonAvatar avatarId={av.id} size={38} />
+                      <CartoonAvatar avatarId={av.id} size={38} className="w-8 h-8 sm:w-[38px] sm:h-[38px]" />
                     </button>
                   );
                 })}
@@ -168,7 +168,7 @@ export function PlayerDrawerModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="pt-4 mt-3 border-t-2 border-[#3B261D]/15 shrink-0 flex items-center gap-3">
+        <div className="pt-4 mt-3 border-t-2 border-[#3B261D]/15 shrink-0 flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={() => {

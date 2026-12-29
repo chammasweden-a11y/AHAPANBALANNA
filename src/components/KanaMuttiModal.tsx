@@ -250,21 +250,21 @@ export function KanaMuttiModal({
   return (
     <div
       className={`fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#3B261D]/70 backdrop-blur-[2px] ${
-        tvMode ? 'overflow-hidden' : 'overflow-y-auto'
+        tvMode ? 'lg:overflow-hidden overflow-y-auto' : 'overflow-y-auto'
       }`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="kana-mutti-heading"
     >
       <div
-        className={`retro-card w-full rounded-3xl my-auto ${
+        className={`retro-card w-full rounded-3xl my-auto max-h-[calc(100dvh-1.5rem)] overflow-y-auto ${
           tvMode
-            ? 'max-w-6xl p-4 sm:p-6 max-h-[calc(100dvh-1.5rem)] overflow-hidden flex flex-col justify-between'
-            : 'max-w-3xl p-5 sm:p-7'
+            ? 'max-w-6xl p-4 sm:p-6 lg:overflow-hidden lg:flex lg:flex-col lg:justify-between'
+            : 'max-w-3xl p-4 sm:p-7'
         }`}
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 pb-3.5 border-b-2 border-[#3B261D]/15">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b-2 border-[#3B261D]/15">
           <div className="flex items-center gap-3">
             <div
               className={`rounded-2xl bg-[#2D6A9F] border-2 border-[#3B261D] flex items-center justify-center text-[#FFF9EE] ${
@@ -315,7 +315,7 @@ export function KanaMuttiModal({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-bold font-sinhala text-[#3B261D]/75">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold font-sinhala text-[#3B261D]/75">
             <span>නිල් වතුර: 1</span>
             <span aria-hidden="true">·</span>
             <span>කැවුම්</span>
@@ -352,7 +352,7 @@ export function KanaMuttiModal({
             </svg>
           </div>
 
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5 sm:gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5 sm:gap-3">
             {pots.map((potContent, idx) => {
               const isSelected = selectedIndex === idx;
               const revealed = step === 'RESULT';

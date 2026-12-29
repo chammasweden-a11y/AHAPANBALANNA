@@ -517,8 +517,8 @@ export function SpinningWheel({
       <div
         className={`relative flex items-center justify-center ${
           tvMode
-            ? 'w-[min(54dvh,80vw)] h-[min(54dvh,80vw)] lg:w-[min(56dvh,42vw)] lg:h-[min(56dvh,42vw)] max-w-[540px] max-h-[540px] min-w-[250px] min-h-[250px]'
-            : 'w-[310px] h-[310px] sm:w-[410px] sm:h-[410px] md:w-[440px] md:h-[440px]'
+            ? 'w-[min(54dvh,78vw)] h-[min(54dvh,78vw)] lg:w-[min(56dvh,42vw)] lg:h-[min(56dvh,42vw)] max-w-[540px] max-h-[540px] min-w-[240px] min-h-[240px]'
+            : 'w-[min(310px,76vw)] h-[min(310px,76vw)] sm:w-[410px] sm:h-[410px] md:w-[440px] md:h-[440px]'
         }`}
       >
         {/* Top Pointer Flapper */}

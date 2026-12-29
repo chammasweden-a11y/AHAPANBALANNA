@@ -58,17 +58,17 @@ export function RoundAnnouncementModal({
   return (
     <div
       className={`fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#3B261D]/75 backdrop-blur-[2px] ${
-        tvMode ? 'overflow-hidden' : 'overflow-y-auto'
+        tvMode ? 'lg:overflow-hidden overflow-y-auto' : 'overflow-y-auto'
       }`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="round-announcement-heading"
     >
       <div
-        className={`retro-card w-full rounded-3xl my-auto text-center ${
+        className={`retro-card w-full rounded-3xl my-auto text-center max-h-[calc(100dvh-1.5rem)] overflow-y-auto ${
           tvMode
-            ? 'max-w-3xl p-6 sm:p-8 max-h-[calc(100dvh-1.5rem)] overflow-hidden flex flex-col justify-between gap-5'
-            : 'max-w-lg p-6 sm:p-8 space-y-5'
+            ? 'max-w-3xl p-5 sm:p-8 lg:overflow-hidden lg:flex lg:flex-col lg:justify-between lg:gap-5 space-y-4 lg:space-y-0'
+            : 'max-w-lg p-5 sm:p-8 space-y-5'
         }`}
       >
         {/* Round Badge */}

@@ -41,6 +41,7 @@ import {
 } from './components/RoundAnnouncementModal';
 import { PlayerDrawerModal } from './components/PlayerDrawerModal';
 import { LiveRoomModal } from './components/LiveRoomModal';
+import { RoomQrCode } from './components/RoomQrCode';
 import {
   DUEL_PROMPTS,
   TRIVIA_BANK,
@@ -1642,7 +1643,7 @@ export default function App() {
   return (
     <div
       className={`veranda-pattern relative flex flex-col ${
-        isTvMode ? 'h-dvh overflow-hidden' : 'min-h-screen'
+        isTvMode ? 'min-h-screen lg:min-h-0 lg:h-dvh lg:overflow-hidden' : 'min-h-screen'
       }`}
     >
       <VerandaBackdrop />
@@ -1664,21 +1665,21 @@ export default function App() {
 
       {/* Top Navigation Bar */}
       <header
-        className={`relative z-10 w-full mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-2.5 shrink-0 ${
-          isTvMode ? 'max-w-[1680px] pt-2.5 sm:pt-3 pb-1.5' : 'max-w-6xl pt-12 sm:pt-16 pb-3'
+        className={`relative z-10 w-full mx-auto px-3 sm:px-6 flex flex-wrap items-center justify-between gap-2.5 shrink-0 ${
+          isTvMode ? 'max-w-[1680px] pt-3 pb-1.5' : 'max-w-6xl pt-4 sm:pt-8 pb-3'
         }`}
       >
-        <div className="flex items-center gap-3 min-w-0 bg-[#FFF9EE]/95 px-3.5 py-1.5 rounded-2xl border-2 border-[#3B261D] shadow-[0_3px_0_#3B261D]">
+        <div className="flex items-center gap-3 max-w-full min-w-0 bg-[#FFF9EE]/95 px-3.5 py-1.5 rounded-2xl border-2 border-[#3B261D] shadow-[0_3px_0_#3B261D]">
           <span
             className={`font-display font-bold text-[#3B261D] tracking-tight whitespace-nowrap truncate ${
-              isTvMode ? 'text-xl sm:text-3xl' : 'text-lg sm:text-2xl'
+              isTvMode ? 'text-xl sm:text-3xl' : 'text-base sm:text-2xl'
             }`}
           >
             DANNE NA BAN <span className="text-[#C85A32] font-sinhala">(දන්නේ නෑ බං)</span>
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center justify-start sm:justify-end gap-2 w-full sm:w-auto min-w-0">
           {role !== 'player' && (
             <button
               type="button"
@@ -1689,7 +1690,7 @@ export default function App() {
                 setShowLiveRoomModal(true);
               }}
               aria-label="සජීවී කාමරය"
-              className={`retro-btn px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+              className={`retro-btn px-3 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                 role !== 'local' && roomCode
                   ? 'bg-[#6B8E4E] hover:bg-[#5e7f43] text-[#FFF9EE]'
                   : 'bg-[#FFF9EE] hover:bg-[#3E8E8C]/20 text-[#3B261D]'
@@ -1711,7 +1712,7 @@ export default function App() {
               setShowQuickInfo(true);
             }}
             aria-label="ක්‍රීඩා කරන හැටි"
-            className="retro-btn bg-[#FFF9EE] hover:bg-[#E6B33D]/30 text-[#3B261D] px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            className="retro-btn bg-[#FFF9EE] hover:bg-[#E6B33D]/30 text-[#3B261D] px-3 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
             <HelpCircle className="w-4 h-4 text-[#C85A32]" />
             <span className="font-sinhala">ක්‍රීඩා නීති</span>
@@ -1723,7 +1724,7 @@ export default function App() {
               onClick={toggleTvMode}
               aria-pressed={isTvMode}
               aria-label={isTvMode ? 'සාමාන්‍ය පෙනුමට මාරු වන්න' : 'ටීවී පෙනුමට මාරු වන්න'}
-              className={`retro-btn px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+              className={`retro-btn px-3 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                 isTvMode
                   ? 'bg-[#3E8E8C] hover:bg-[#347b79] text-[#FFF9EE]'
                   : 'bg-[#FFF9EE] hover:bg-[#3E8E8C]/20 text-[#3B261D]'
@@ -1735,13 +1736,13 @@ export default function App() {
           )}
 
           {role !== 'player' && screen === 'LOBBY' && (
-            <div className="flex items-center gap-1.5">
+            <>
               <button
                 type="button"
                 onClick={toggleMusic}
                 aria-pressed={musicEnabled && !muted}
                 aria-label={musicEnabled ? 'පසුබිම් සංගීතය නවත්වන්න' : 'පසුබිම් සංගීතය වාදනය කරන්න'}
-                className={`retro-btn px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                className={`retro-btn px-3 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                   musicEnabled && !muted
                     ? 'bg-[#E6B33D]/45 hover:bg-[#E6B33D]/65 text-[#3B261D]'
                     : 'bg-[#FFF9EE] hover:bg-[#E6B33D]/30 text-[#3B261D]'
@@ -1762,14 +1763,14 @@ export default function App() {
                 onClick={handleSkipMusicTrack}
                 aria-label={`ඊළඟ ගීතය (${musicTrackIndex + 1}/${MAIN_MENU_PLAYLIST.length})`}
                 title={`ඊළඟ ගීතය (${musicTrackIndex + 1}/${MAIN_MENU_PLAYLIST.length})`}
-                className="retro-btn bg-[#FFF9EE] hover:bg-[#E6B33D]/30 text-[#3B261D] px-3 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                className="retro-btn bg-[#FFF9EE] hover:bg-[#E6B33D]/30 text-[#3B261D] px-3 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
               >
                 <SkipForward className="w-4 h-4 text-[#C85A32]" />
                 <span className="font-display tabular-nums">
                   {musicTrackIndex + 1}/{MAIN_MENU_PLAYLIST.length}
                 </span>
               </button>
-            </div>
+            </>
           )}
 
           {role !== 'player' && (
@@ -1777,7 +1778,7 @@ export default function App() {
               type="button"
               onClick={toggleMute}
               aria-label={muted ? 'ශබ්දය සක්‍රීය කරන්න' : 'ශබ්දය නිහඬ කරන්න'}
-              className="retro-btn bg-[#FFF9EE] hover:bg-[#E6B33D]/30 text-[#3B261D] px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              className="retro-btn bg-[#FFF9EE] hover:bg-[#E6B33D]/30 text-[#3B261D] px-3 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
               {muted ? <VolumeX className="w-4 h-4 text-[#C85A32]" /> : <Volume2 className="w-4 h-4 text-[#3E8E8C]" />}
               <span className="font-display">{muted ? 'Unmute' : 'Mute'}</span>
@@ -1791,7 +1792,7 @@ export default function App() {
                 sound.playClick();
                 handleLeaveRoom();
               }}
-              className="retro-btn bg-[#C85A32] hover:bg-[#b54e29] text-[#FFF9EE] px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              className="retro-btn bg-[#C85A32] hover:bg-[#b54e29] text-[#FFF9EE] px-3 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
               <span className="font-display">Exit Game</span>
@@ -1802,7 +1803,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleBackToLobby}
-              className="retro-btn bg-[#E6B33D] hover:bg-[#d9a62e] text-[#3B261D] px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              className="retro-btn bg-[#E6B33D] hover:bg-[#d9a62e] text-[#3B261D] px-3 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
               <span className="font-sinhala">නව තරගයක්</span>
@@ -1813,9 +1814,9 @@ export default function App() {
 
       {/* MAIN CONTENT */}
       <main
-        className={`relative z-10 flex-1 w-full mx-auto px-4 sm:px-6 ${
+        className={`relative z-10 flex-1 w-full mx-auto px-3 sm:px-6 ${
           isTvMode
-            ? 'max-w-[1680px] min-h-0 flex flex-col overflow-hidden pb-3'
+            ? 'max-w-[1680px] lg:min-h-0 flex flex-col lg:overflow-hidden pb-3'
             : 'max-w-6xl pb-10'
         }`}
       >
@@ -1891,8 +1892,8 @@ export default function App() {
         ) : screen === 'LOBBY' ? (
           isTvMode ? (
             /* TV LOBBY: Title + Big Veranda Picture Take Center Stage, Compact Players + Side Drawer */
-            <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-              <section className="retro-card rounded-3xl p-5 sm:p-7 flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[1.35fr_0.65fr] gap-6 items-stretch overflow-hidden">
+            <div className="lg:flex-1 lg:min-h-0 flex flex-col lg:overflow-hidden">
+              <section className="retro-card rounded-3xl p-4 sm:p-7 lg:flex-1 lg:min-h-0 grid grid-cols-1 lg:grid-cols-[1.35fr_0.65fr] gap-5 lg:gap-6 items-stretch lg:overflow-hidden">
                 {/* Big Featured Veranda Illustration */}
                 <div className="rounded-2xl overflow-hidden border-[3.5px] border-[#3B261D] shadow-[0_5px_0_#3B261D] bg-[#FBF3E4] min-h-0 h-full">
                   <img
@@ -1903,24 +1904,24 @@ export default function App() {
                   />
                 </div>
 
-                {/* Right Column: Giant Title, Compact Player Chips + Side Popup Trigger, Start CTA */}
-                <div className="flex flex-col justify-between min-h-0 gap-4 py-1">
+                {/* Right Column: Giant Title, Live QR Join Strip, Compact Player Chips + Side Popup Trigger, Start CTA */}
+                <div className="flex flex-col justify-between min-h-0 gap-3 py-0.5">
                   <div className="text-center lg:text-left">
-                    <div className="flex justify-center lg:justify-start items-center gap-2.5 mb-3">
-                      <CartoonAvatar avatarId="01-sunil" size={48} />
-                      <CartoonAvatar avatarId="02-ruwani" size={48} />
-                      <CartoonAvatar avatarId="03-kasun" size={48} />
-                      <CartoonAvatar avatarId="04-nilmini" size={48} />
+                    <div className="flex justify-center lg:justify-start items-center gap-2.5 mb-2">
+                      <CartoonAvatar avatarId="01-sunil" size={42} />
+                      <CartoonAvatar avatarId="02-ruwani" size={42} />
+                      <CartoonAvatar avatarId="03-kasun" size={42} />
+                      <CartoonAvatar avatarId="04-nilmini" size={42} />
                     </div>
 
-                    <h1 className="font-display text-4xl sm:text-5xl xl:text-6xl font-bold text-[#3B261D] tracking-tight leading-none">
+                    <h1 className="font-display text-3xl sm:text-5xl xl:text-6xl font-bold text-[#3B261D] tracking-tight leading-none">
                       DANNE NA BAN
-                      <span className="block text-[#C85A32] font-sinhala text-3xl sm:text-4xl xl:text-5xl mt-2">
+                      <span className="block text-[#C85A32] font-sinhala text-2xl sm:text-4xl xl:text-5xl mt-1.5">
                         දන්නේ නෑ බං
                       </span>
                     </h1>
 
-                    <p className="mt-3 text-base sm:text-lg font-semibold text-[#3B261D]/85 font-sinhala leading-relaxed">
+                    <p className="mt-2 text-sm sm:text-base font-semibold text-[#3B261D]/85 font-sinhala leading-relaxed">
                       ක්‍රිකට්, කාටූන්, සිංහල ගීත, වෙළෙඳ නාම ඇතුළු තවත් ගොඩක් දේ ගැන මරු ප්‍රශ්න එක්ක,{' '}
                       <strong className="text-[#C85A32]">වරෙන් වලියට</strong> ලංසු සටන්,{' '}
                       <strong className="text-[#8C4256]">වැඩි අඩු</strong>, <strong className="text-[#2E6F6D]">ඉරි අල්ලන්න</strong> සහ{' '}
@@ -1928,8 +1929,27 @@ export default function App() {
                     </p>
                   </div>
 
+                  {role !== 'local' && roomCode && (
+                    <div className="bg-[#FFF9EE] border-2 border-[#3B261D] rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold text-[#3B261D]/70 font-sinhala">
+                          දුරකථනයෙන් එක්වීමට QR Scan කරන්න හෝ Code ඇතුළත් කරන්න
+                        </p>
+                        <div className="flex items-baseline gap-2.5 mt-0.5">
+                          <span className="text-xs font-bold text-[#3E8E8C] font-display uppercase tracking-wider">
+                            ROOM CODE
+                          </span>
+                          <span className="font-display text-2xl sm:text-3xl font-bold tracking-widest text-[#C85A32]">
+                            {roomCode}
+                          </span>
+                        </div>
+                      </div>
+                      <RoomQrCode roomCode={roomCode} size={76} />
+                    </div>
+                  )}
+
                   {/* Compact Player Strip + Side Popup Button */}
-                  <div className="bg-[#FBF3E4] border-2 border-[#3B261D] rounded-2xl p-3.5 space-y-2.5">
+                  <div className="bg-[#FBF3E4] border-2 border-[#3B261D] rounded-2xl p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-extrabold text-[#3B261D] font-sinhala">
                         ක්‍රීඩකයන් ({players.length}/8)
@@ -2131,6 +2151,37 @@ export default function App() {
                     </button>
                   </div>
 
+                  {role !== 'local' && roomCode && (
+                    <div className="mb-5 bg-[#FBF3E4] border-2 border-[#3B261D] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+                      <div className="flex items-center gap-4 min-w-0">
+                        <RoomQrCode roomCode={roomCode} size={92} />
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-[#3B261D]/70 font-sinhala">
+                            ක්‍රීඩකයන්ට දුරකථනයෙන් එක්වීමට QR Scan කරන්න
+                          </p>
+                          <div className="flex items-baseline gap-2.5 mt-0.5">
+                            <span className="text-xs font-bold text-[#3E8E8C] font-display uppercase tracking-wider">
+                              ROOM CODE
+                            </span>
+                            <span className="font-display text-3xl font-bold tracking-widest text-[#C85A32]">
+                              {roomCode}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sound.playClick();
+                          setShowLiveRoomModal(true);
+                        }}
+                        className="retro-btn bg-[#FFF9EE] hover:bg-[#E6B33D]/25 text-[#3B261D] px-4 py-2 rounded-xl font-bold text-xs sm:text-sm font-sinhala cursor-pointer"
+                      >
+                        Links &amp; සැකසුම්
+                      </button>
+                    </div>
+                  )}
+
                   {lobbyError && (
                     <p className="mb-3 text-sm font-bold text-[#C85A32] font-sinhala">
                       {lobbyError}
@@ -2202,7 +2253,7 @@ export default function App() {
                                         : 'bg-[#FFF9EE] border-[#3B261D]/25 hover:border-[#3B261D]'
                                     }`}
                                   >
-                                    <CartoonAvatar avatarId={av.id} size={44} />
+                                    <CartoonAvatar avatarId={av.id} size={44} className="w-8 h-8 sm:w-11 sm:h-11" />
                                   </button>
                                 );
                               })}
@@ -2218,7 +2269,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={handleStartGame}
-                        className="retro-btn bg-[#C85A32] hover:bg-[#b54e29] text-[#FFF9EE] px-10 py-4 rounded-2xl text-xl sm:text-2xl font-extrabold flex items-center gap-3 cursor-pointer"
+                        className="retro-btn w-full sm:w-auto justify-center flex-wrap bg-[#C85A32] hover:bg-[#b54e29] text-[#FFF9EE] px-5 sm:px-10 py-3.5 sm:py-4 rounded-2xl text-lg sm:text-2xl font-extrabold flex items-center gap-2.5 sm:gap-3 cursor-pointer"
                       >
                         <Play className="w-6 h-6 fill-current" />
                         <span className="font-display">Start Game</span>
@@ -2284,7 +2335,7 @@ export default function App() {
           <div
             className={
               isTvMode
-                ? 'flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden'
+                ? 'lg:flex-1 lg:min-h-0 flex flex-col gap-2.5 lg:overflow-hidden'
                 : 'mt-2 space-y-5'
             }
           >
@@ -2341,14 +2392,14 @@ export default function App() {
             <div
               className={`grid grid-cols-1 ${
                 isTvMode
-                  ? 'flex-1 min-h-0 lg:grid-cols-[1.1fr_0.9fr] gap-4 items-stretch overflow-hidden'
+                  ? 'lg:flex-1 lg:min-h-0 lg:grid-cols-[1.1fr_0.9fr] gap-4 items-stretch lg:overflow-hidden'
                   : 'lg:grid-cols-[1.15fr_0.85fr] gap-6 items-start'
               }`}
             >
               {/* Wheel Stage */}
               <section
                 className={`retro-card rounded-3xl flex flex-col items-center justify-center ${
-                  isTvMode ? 'p-3 sm:p-4 h-full min-h-0 overflow-hidden' : 'p-5 sm:p-8'
+                  isTvMode ? 'p-3 sm:p-4 lg:h-full lg:min-h-0 lg:overflow-hidden' : 'p-5 sm:p-8'
                 }`}
               >
                 <SpinningWheel
@@ -2365,7 +2416,7 @@ export default function App() {
               {/* Live Scoreboard / Leaderboard */}
                 <aside
                   className={`retro-card rounded-3xl ${
-                    isTvMode ? 'p-4 sm:p-5 h-full min-h-0 flex flex-col overflow-hidden' : 'p-5 sm:p-6'
+                    isTvMode ? 'p-4 sm:p-5 lg:h-full lg:min-h-0 flex flex-col lg:overflow-hidden' : 'p-5 sm:p-6'
                   }`}
                 >
                   <div className={`flex items-center justify-between gap-2 border-b-2 border-[#3B261D]/15 shrink-0 ${isTvMode ? 'pb-2.5' : 'pb-3.5'}`}>
@@ -2392,8 +2443,8 @@ export default function App() {
                     className={
                       isTvMode
                         ? players.length > 4
-                          ? 'mt-3 flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 gap-2.5 content-center overflow-hidden'
-                          : 'mt-3 flex-1 min-h-0 flex flex-col justify-center gap-2.5 overflow-hidden'
+                          ? 'mt-3 flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 gap-2.5 content-center lg:overflow-hidden'
+                          : 'mt-3 flex-1 min-h-0 flex flex-col justify-center gap-2.5 lg:overflow-hidden'
                         : 'mt-4 space-y-2.5'
                     }
                   >
@@ -2407,7 +2458,7 @@ export default function App() {
                       return (
                         <div
                           key={player.id}
-                          className={`rounded-2xl border-2 border-[#3B261D] flex items-center justify-between gap-2 transition-colors ${
+                          className={`rounded-2xl border-2 border-[#3B261D] flex flex-wrap items-center justify-between gap-2 transition-colors ${
                             compactTvGrid
                               ? 'px-3 py-2'
                               : isTvMode

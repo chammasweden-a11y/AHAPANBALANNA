@@ -15,6 +15,7 @@ import {
 import { AVATAR_OPTIONS, CartoonAvatar, type AvatarId } from './CartoonAvatars';
 import type { Player } from '../data/gameData';
 import type { ClientRole } from '../lib/roomSync';
+import { RoomQrCode } from './RoomQrCode';
 import { sound } from '../utils/sound';
 
 interface LiveRoomModalProps {
@@ -132,16 +133,14 @@ export function LiveRoomModal({
   return (
     <div
       className={`fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#3B261D]/70 backdrop-blur-[2px] ${
-        tvMode ? 'overflow-hidden' : 'overflow-y-auto'
+        tvMode ? 'lg:overflow-hidden overflow-y-auto' : 'overflow-y-auto'
       }`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="live-room-heading"
     >
       <div
-        className={`retro-card w-full max-w-xl rounded-3xl p-5 sm:p-6 my-auto ${
-          tvMode ? 'max-h-[calc(100dvh-1.5rem)] overflow-y-auto' : ''
-        }`}
+        className={`retro-card w-full max-w-xl rounded-3xl p-4 sm:p-6 my-auto max-h-[calc(100dvh-1.5rem)] overflow-y-auto`}
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-3 pb-3.5 border-b-2 border-[#3B261D]/15">
@@ -178,21 +177,27 @@ export function LiveRoomModal({
         {/* Connected View */}
         {isConnected && roomCode ? (
           <div className="mt-4 space-y-4">
-            <div className="bg-[#FBF3E4] border-2 border-[#3B261D] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold text-[#3B261D]/70 font-sinhala">
-                  කාමර අංකය (Room Code)
-                </p>
-                <p className="font-display text-3xl sm:text-4xl font-bold tracking-widest text-[#C85A32]">
-                  {roomCode}
-                </p>
-                <p className="text-xs font-bold text-[#3E8E8C] font-sinhala mt-0.5">
-                  {role === 'moderator'
-                    ? 'ඔබගේ භූමිකාව: පාලක (Moderator)'
-                    : role === 'tv'
-                    ? 'ඔබගේ භූමිකාව: TV තිරය (Spectator)'
-                    : `ඔබගේ භූමිකාව: ක්‍රීඩක (${myPlayer?.name ?? ''})`}
-                </p>
+            <div className="bg-[#FBF3E4] border-2 border-[#3B261D] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-4 min-w-0">
+                <RoomQrCode roomCode={roomCode} size={104} />
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-[#3B261D]/70 font-sinhala">
+                    කාමර අංකය (Room Code)
+                  </p>
+                  <p className="font-display text-3xl sm:text-4xl font-bold tracking-widest text-[#C85A32]">
+                    {roomCode}
+                  </p>
+                  <p className="text-xs font-bold text-[#3E8E8C] font-sinhala mt-0.5">
+                    {role === 'moderator'
+                      ? 'ඔබගේ භූමිකාව: පාලක (Moderator)'
+                      : role === 'tv'
+                      ? 'ඔබගේ භූමිකාව: TV තිරය (Spectator)'
+                      : `ඔබගේ භූමිකාව: ක්‍රීඩක (${myPlayer?.name ?? ''})`}
+                  </p>
+                  <p className="text-[11px] font-semibold text-[#3B261D]/70 font-sinhala mt-1">
+                    දුරකථන කැමරාවෙන් QR කේතය Scan කර ක්‍රීඩකයන්ට එක්විය හැක
+                  </p>
+                </div>
               </div>
 
               <button
@@ -234,7 +239,7 @@ export function LiveRoomModal({
 
             {/* Moderator control option */}
             {role === 'moderator' && (
-              <div className="bg-[#FFF9EE] border-2 border-[#3B261D] rounded-2xl p-3.5 flex items-center justify-between gap-3">
+              <div className="bg-[#FFF9EE] border-2 border-[#3B261D] rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-bold text-sm text-[#3B261D] font-sinhala">
                     ක්‍රීඩකයන්ට තම දුරකථනයෙන් ක්‍රීඩා කිරීමට ඉඩ දෙන්න
@@ -343,7 +348,7 @@ export function LiveRoomModal({
               <p className="text-sm font-bold text-[#C85A32] font-sinhala">{displayError}</p>
             )}
 
-            <div className="flex items-center justify-between gap-3 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={() => {
@@ -372,7 +377,7 @@ export function LiveRoomModal({
           /* Not yet connected: Choose Host / Join Player / Join TV */
           <div className="mt-4 space-y-4">
             {/* Role Tabs */}
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -521,7 +526,7 @@ export function LiveRoomModal({
                               : 'bg-[#FFF9EE] border-[#3B261D]/25 hover:border-[#3B261D]'
                           }`}
                         >
-                          <CartoonAvatar avatarId={av.id} size={40} />
+                          <CartoonAvatar avatarId={av.id} size={40} className="w-8 h-8 sm:w-10 sm:h-10" />
                         </button>
                       );
                     })}
